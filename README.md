@@ -153,7 +153,7 @@ python tools/extract_i18n.py      # 生成 tools/i18n-source.json（新增的句
 python tools/regression.py        # 需要启动器在跑、引擎可用
 ```
 
-覆盖 45 项：接口可用性、设置保存、四种语言、引擎启停、对话统计、局域网 404/401/登录/退出、失败锁定与解除。
+覆盖 43 项：接口可用性、设置保存、四种语言、引擎启停、对话统计、局域网 404/401/登录/退出、失败锁定与解除。
 
 **图标**：`python tools/make_icon.py`。
 

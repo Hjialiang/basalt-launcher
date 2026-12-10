@@ -79,7 +79,7 @@ docs/                  screenshots
 
 - New UI text goes in as Chinese in `index.html` / `app.js`; run `python tools/extract_i18n.py` to refresh the list, then add entries to `web/i18n/*.json`.
 - Adding a locale: copy `en.json`, translate, then extend `LOCALES` in `web/i18n.js` and the dropdown in Settings.
-- Regression: `python tools/regression.py` (launcher running, engine available) — 45 checks across API, settings, the four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling.
+- Regression: `python tools/regression.py` (launcher running, engine available) — 43 checks across API, settings, the four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling.
 - Icons: `python tools/make_icon.py`.
 
 ## Privacy

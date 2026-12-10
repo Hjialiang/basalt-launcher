@@ -28,3 +28,6 @@ desktop.ini
 # ---- 临时 ----
 _*.png
 *.tmp
+
+# 由 tools/extract_i18n.py 生成，不入库
+tools/i18n-source.json
