@@ -28,7 +28,13 @@ Mechanically: Chinese is the source copy and the other locales are `"Chinese sou
 ## Requirements
 
 - Windows 10/11 (named mutex, HKCU autostart, netsh firewall rules, Edge app-mode window)
-- Python 3.10+ for the launcher itself (no third-party packages)
+- Python 3.10+ installed system-wide (no bundled runtime). The engine's libraries must be
+  installed into that same Python:
+  ```powershell
+  python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
+  ```
+  The launcher itself only uses the standard library; those packages are for `basalt.exe serve`, and
+  Self-check reports whether they are present.
 - The Basalt engine (`basalt.exe`) and a `.basalt` model pack
 - An NVIDIA Blackwell GPU — that is Basalt's requirement, not the launcher's
 

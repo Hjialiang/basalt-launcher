@@ -30,7 +30,11 @@
 ## 环境要求
 
 - Windows 10/11（用到了命名互斥体、HKCU 自启、netsh 防火墙、Edge 应用模式窗口）
-- Python 3.10+（跑启动器本身；也可以直接用仓库里不带的独立运行时）
+- Python 3.10+（系统装的即可，不自带运行时）。引擎需要的库要装到同一个 Python 里：
+  ```powershell
+  python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
+  ```
+  启动器自己只用标准库；上面这些是引擎 `basalt.exe serve` 的依赖，「设置 → 启动器自检」会显示依赖是否齐全。
 - Basalt 引擎（`basalt.exe`，从上游取）与一个 `.basalt` 模型包
 - NVIDIA Blackwell 显卡（Basalt 引擎的要求，不是启动器的要求）
 
