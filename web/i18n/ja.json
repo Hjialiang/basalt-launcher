@@ -578,5 +578,21 @@
   "系统自动创建": "Windows が自動作成",
   "设为当前": "現在のモデルに設定",
   "打开位置": "場所を開く",
-  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "例：D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt"
+  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "例：D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt",
+  "{kv} KV 约 {gib} GiB / 槽": "{kv} KV 約 {gib} GiB / スロット",
+  "（{n} 槽弹性增长）": "（{n} スロット、柔軟に拡張）",
+  "{count} 个 × {per} MiB · 文件侧 n-gram 表 {ple} GiB）": "{count} 個 × {per} MiB · ファイル側 n-gram テーブル {ple} GiB）",
+  "n-gram 表（PLE, 流式读）": "n-gram 表（PLE、ストリーミング読み込み）",
+  "常驻专家 · {n} 个": "常駐エキスパート · {n}",
+  "n-gram 表（PLE，流式读） · {gib} GiB": "n-gram 表（PLE、ストリーミング読み込み） · {gib} GiB",
+  "[停止] 结束外部引擎 pid={pid}（端口 {port}）": "[停止] 外部エンジンを終了 pid={pid}（ポート {port}）",
+  "固定权重（注意力/头/drafter） · {gib} GiB": "固定重み（アテンション/ヘッド/drafter） · {gib} GiB",
+  "需要 {need} GiB（权重 {w} + KV {kv}），可用只有 {avail} GiB": "{need} GiB 必要（重み {w} + KV {kv}）、空きは {avail} GiB のみ",
+  "加载权重中": "重み読み込み中",
+  "当前": "現在",
+  "移除": "削除",
+  "界面语言": "表示言語",
+  "引擎依赖 · Python": "エンジン依存 · Python",
+  "显存 {gpu} 个、内存 {ram} 个，运行时不读专家文件": "VRAM {gpu} 個、RAM {ram} 個、実行中はディスクから読まない",
+  "已经把所有能用的内存都给了模型（显存放 {gpu} 个、内存放 {ram} 个）": "使えるメモリを全てモデルに割り当て済み（VRAM {gpu}、RAM {ram}）"
 }

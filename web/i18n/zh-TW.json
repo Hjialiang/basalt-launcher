@@ -578,5 +578,21 @@
   "系统自动创建": "系統自動建立",
   "设为当前": "設為目前",
   "打开位置": "開啟位置",
-  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt"
+  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt",
+  "{kv} KV 约 {gib} GiB / 槽": "{kv} KV 約 {gib} GiB / 槽",
+  "（{n} 槽弹性增长）": "（{n} 槽彈性成長）",
+  "{count} 个 × {per} MiB · 文件侧 n-gram 表 {ple} GiB）": "{count} 個 × {per} MiB · 檔案側 n-gram 表 {ple} GiB）",
+  "n-gram 表（PLE, 流式读）": "n-gram 表（PLE，串流讀取）",
+  "常驻专家 · {n} 个": "常駐專家 · {n}",
+  "n-gram 表（PLE，流式读） · {gib} GiB": "n-gram 表（PLE，串流讀取） · {gib} GiB",
+  "[停止] 结束外部引擎 pid={pid}（端口 {port}）": "[停止] 結束外部引擎 pid={pid}（連接埠 {port}）",
+  "固定权重（注意力/头/drafter） · {gib} GiB": "固定權重（注意力/頭/drafter） · {gib} GiB",
+  "需要 {need} GiB（权重 {w} + KV {kv}），可用只有 {avail} GiB": "需要 {need} GiB（權重 {w} + KV {kv}），可用僅 {avail} GiB",
+  "加载权重中": "載入權重中",
+  "当前": "目前",
+  "移除": "移除",
+  "界面语言": "介面語言",
+  "引擎依赖 · Python": "引擎依賴 · Python",
+  "显存 {gpu} 个、内存 {ram} 个，运行时不读专家文件": "顯示記憶體 {gpu} 個、記憶體 {ram} 個，執行時不讀專家檔",
+  "已经把所有能用的内存都给了模型（显存放 {gpu} 个、内存放 {ram} 个）": "已把所有可用記憶體都給了模型（顯示記憶體 {gpu}、記憶體 {ram}）"
 }

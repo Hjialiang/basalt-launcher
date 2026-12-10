@@ -27,7 +27,7 @@ Simplified Chinese (source), Traditional Chinese, English and Japanese. Switch u
 
 Both can also be switched from the compact pickers at the bottom of the sidebar:
 
-![Sidebar quick settings](docs/sidebar-quick.png)
+![Sidebar quick settings](docs/sidebar-quick-en.png)
 
 Mechanically: Chinese is the source copy and the other locales are `"Chinese source" → "translation"` dictionaries in `web/i18n/<locale>.json`. Text nodes and `placeholder`/`title`/`aria-label` are rewritten in place, and a `MutationObserver` keeps translating anything rendered later (polling, toasts, dialogs). `{name}` / `${x}` templates cover sentences assembled by the backend.
 
@@ -76,6 +76,22 @@ Two independent gates:
 2. **Single-user login.** After reaching `/<code>/` you need a username and password. Local requests (`127.0.0.1`) skip login.
 
 Also: passwords are stored as PBKDF2-HMAC-SHA256 (200k rounds, random salt) and never returned; sessions are `HttpOnly`, `SameSite=Lax` cookies scoped to the code prefix, kept in memory only; repeated failures lock the client IP (5 tries / 30 minutes by default, both configurable, with a one-click unlock); remote access is refused until a password is set.
+
+## Interface
+
+![Run](docs/run-en.png)
+
+![Monitor](docs/monitor-en.png)
+
+![Models](docs/models-en.png)
+
+![Settings · self-check](docs/settings-check-en.png)
+
+Dark theme and narrow window:
+
+![Dark](docs/overview-dark-en.png)
+
+![Narrow window](docs/responsive-en.png)
 
 ## Packaging (single-file exe)
 

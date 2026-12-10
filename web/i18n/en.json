@@ -578,5 +578,21 @@
   "系统自动创建": "created by Windows",
   "设为当前": "Set as current",
   "打开位置": "Reveal",
-  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "e.g. D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt"
+  "例如 D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt": "e.g. D:\\AI\\models\\Qwen4-35B-A3B-NVFP4.basalt",
+  "{kv} KV 约 {gib} GiB / 槽": "{kv} KV ≈ {gib} GiB / slot",
+  "（{n} 槽弹性增长）": "({n} slots, grows elastically)",
+  "{count} 个 × {per} MiB · 文件侧 n-gram 表 {ple} GiB）": "{count} × {per} MiB · file-side n-gram table {ple} GiB)",
+  "n-gram 表（PLE, 流式读）": "n-gram table (PLE, streamed)",
+  "常驻专家 · {n} 个": "Resident experts · {n}",
+  "n-gram 表（PLE，流式读） · {gib} GiB": "n-gram table (PLE, streamed) · {gib} GiB",
+  "[停止] 结束外部引擎 pid={pid}（端口 {port}）": "[Stop] stopping external engine pid={pid} (port {port})",
+  "固定权重（注意力/头/drafter） · {gib} GiB": "Fixed weights (attention/head/drafter) · {gib} GiB",
+  "需要 {need} GiB（权重 {w} + KV {kv}），可用只有 {avail} GiB": "needs {need} GiB (weights {w} + KV {kv}), only {avail} GiB available",
+  "加载权重中": "Loading weights",
+  "当前": "Current",
+  "移除": "Remove",
+  "界面语言": "Interface language",
+  "引擎依赖 · Python": "Engine deps · Python",
+  "显存 {gpu} 个、内存 {ram} 个，运行时不读专家文件": "VRAM {gpu} experts, RAM {ram} experts, no expert reads from disk while running",
+  "已经把所有能用的内存都给了模型（显存放 {gpu} 个、内存放 {ram} 个）": "all available memory is handed to the model (VRAM {gpu}, RAM {ram})"
 }
