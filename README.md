@@ -111,6 +111,36 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # 只起服务，�
 
 启动器把上面这些写进 `data\runs\<模型>.config.json`，再 `basalt.exe serve --config …`。
 
+## 打包发布（单文件 exe）
+
+不想让用户装 Python？打成自包含的单文件 exe：
+
+```powershell
+python -m pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+# 产物：dist\BasaltLauncher.exe（约 9 MB，内置 Python 运行时与 web/ 资源）
+```
+
+发布到工作区（只放 exe，不放源码）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Exe
+```
+
+发布形态的工作区就是：
+
+```
+BasaltLauncher.exe     单文件，双击即可运行
+data\                 设置、日志、运行配置、Edge 配置（首次运行自动生成）
+README.md  LICENSE  requirements.txt  allow-firewall.ps1  start.bat
+```
+
+几点说明：
+
+- **启动器自身零依赖**：exe 内置 CPython 运行时，用户机器不需要装 Python
+- **引擎仍需 Python**：`basalt.exe serve` 是独立进程，需要带 `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil` 的 Python。这不是启动器能替它解决的，「设置 → 启动器自检 → **引擎依赖 · Python**」会直接列出缺哪些包和补装命令
+- exe 未签名，首次运行 Windows SmartScreen 可能提示“未知发布者”，选“仍要运行”即可
+
 ## 仓库与工作区
 
 源码和运行环境分开放，互不干扰：

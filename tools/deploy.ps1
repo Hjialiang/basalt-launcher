@@ -7,7 +7,8 @@
 # else it has. Files that are repo-only (docs, tools, ...) are removed from the
 # workspace if they are still there.
 param(
-    [string]$Target = "C:\AI-Models\basalt-launcher"
+    [string]$Target = "C:\AI-Models\basalt-launcher",
+    [switch]$Exe          # 发布形态：只放单文件 exe，不放 Python 源码
 )
 
 $ErrorActionPreference = 'Stop'
@@ -29,6 +30,35 @@ if ($workspace.TrimEnd('\') -eq $repo.TrimEnd('\')) {
 Write-Host "repo      $repo"
 Write-Host "workspace $workspace"
 Write-Host ""
+
+if ($Exe) {
+    $built = Join-Path $repo 'dist\BasaltLauncher.exe'
+    if (-not (Test-Path -LiteralPath $built)) { throw "build first: $built not found (tools\build.ps1)" }
+    $running = Get-Process -Name 'BasaltLauncher' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Path -and $_.Path.StartsWith($workspace, 'OrdinalIgnoreCase') }
+    if ($running) {
+        Write-Host "  stop running launcher ($($running.Id -join ','))"
+        $running | Stop-Process -Force
+        Start-Sleep -Seconds 3
+    }
+    Copy-Item -LiteralPath $built -Destination (Join-Path $workspace 'BasaltLauncher.exe') -Force
+    Write-Host '  exe  BasaltLauncher.exe'
+    foreach ($f in @('README.md', 'LICENSE', 'requirements.txt', 'allow-firewall.ps1')) {
+        $src = Join-Path $repo $f
+        if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $workspace $f) -Force }
+    }
+    # 发布形态不保留源码与开发脚本
+    foreach ($stale in @('app.py', 'launcher', 'web', 'run.ps1', 'docs', 'tools', 'README.en.md', '.gitignore')) {
+        $path = Join-Path $workspace $stale
+        if (Test-Path -LiteralPath $path) {
+            Remove-Item -LiteralPath $path -Recurse -Force
+            Write-Host "  rm   $stale"
+        }
+    }
+    Write-Host ''
+    Write-Host "published exe to $workspace"
+    return
+}
 
 foreach ($dir in @('launcher', 'web')) {
     $src = Join-Path $repo $dir

@@ -181,13 +181,13 @@ def detect(settings: dict, model_path: str = "") -> dict:
     if info.get("path"):
         detail = f"{Path(info['path']).name} · {info.get('version', '?')} · 来源：{info.get('source') or '自动'}"
         if info.get("deps_ok"):
-            items.append(_item("python", "服务端 Python", "ok", detail))
+            items.append(_item("python", "引擎依赖 · Python", "ok", detail))
         else:
-            items.append(_item("python", "服务端 Python", "fail",
+            items.append(_item("python", "引擎依赖 · Python", "fail",
                                f"{detail} · 缺依赖：{info.get('missing', '未知')}",
                                f"用这个 Python 执行一次：{info['path']} -m pip install -r 引擎目录\\requirements.txt"))
     else:
-        items.append(_item("python", "服务端 Python", "fail",
+        items.append(_item("python", "引擎依赖 · Python", "fail",
                            "没有找到可用的 Python",
                            "安装 Python 3.12+ 并装好引擎目录下的 requirements.txt"))
 

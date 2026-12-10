@@ -71,6 +71,28 @@ Two independent gates:
 
 Also: passwords are stored as PBKDF2-HMAC-SHA256 (200k rounds, random salt) and never returned; sessions are `HttpOnly`, `SameSite=Lax` cookies scoped to the code prefix, kept in memory only; repeated failures lock the client IP (5 tries / 30 minutes by default, both configurable, with a one-click unlock); remote access is refused until a password is set.
 
+## Packaging (single-file exe)
+
+Ship it without asking users to install Python:
+
+```powershell
+python -m pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+# -> dist\BasaltLauncher.exe (~9 MB, bundles the CPython runtime and web/ assets)
+```
+
+Publish to the workspace (exe only, no sources):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Exe
+```
+
+Notes:
+
+- The launcher itself has **no runtime dependency**: the exe embeds CPython
+- The **engine still needs Python** with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`, because `basalt.exe serve` is a separate process. Settings → self-check → **Engine deps · Python** lists what is missing and how to install it
+- The exe is unsigned, so SmartScreen may show "unknown publisher" on first run
+
 ## Repository vs workspace
 
 Source and the running copy live in separate folders:

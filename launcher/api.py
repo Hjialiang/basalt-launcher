@@ -132,7 +132,38 @@ def model_meta(settings: dict) -> dict:
     return data
 
 
+POWERSHELL_DIALOG = r"""
+Add-Type -AssemblyName System.Windows.Forms | Out-Null
+if ($env:BASALT_PICK_MODE -eq 'file') {
+    $d = New-Object System.Windows.Forms.OpenFileDialog
+    $d.Title = 'Select Basalt model'
+    $d.Filter = 'Basalt model (*.basalt)|*.basalt|All files (*.*)|*.*'
+} else {
+    $d = New-Object System.Windows.Forms.FolderBrowserDialog
+    $d.Description = 'Select folder'
+}
+if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    if ($d.FileName) { Write-Output $d.FileName } elseif ($d.SelectedPath) { Write-Output $d.SelectedPath }
+}
+"""
+
+
+def _pick_with_powershell(mode: str) -> str:
+    """exe 形态下用系统 PowerShell 弹 WinForms 对话框，不依赖 tkinter。"""
+    try:
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-STA", "-Command", POWERSHELL_DIALOG],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+            env={**os.environ, "BASALT_PICK_MODE": mode},
+        )
+    except Exception:      # noqa: BLE001
+        return ""
+    return (proc.stdout or "").strip().splitlines()[-1].strip() if proc.stdout else ""
+
+
 def pick_path(mode: str) -> str:
+    if getattr(sys, "frozen", False):
+        return _pick_with_powershell(mode)
     try:
         proc = subprocess.run([sys.executable, "-c", DIALOG_SCRIPT, mode],
                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)

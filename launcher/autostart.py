@@ -8,7 +8,7 @@ from . import settings as cfg
 
 VALUE_NAME = "BasaltLauncher"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-APP_PY = cfg.APP_DIR / "app.py"
+APP_PY = cfg.APP_DIR / "app.py"   # 源码形态用；exe 形态直接登记 exe 本身
 
 
 def _winreg():
@@ -25,7 +25,10 @@ def pythonw_for(settings: dict) -> str:
 
 def command(settings: dict) -> str:
     """注册表里写的命令行：开机自启默认后台运行，不弹窗口。"""
-    parts = [f'"{pythonw_for(settings)}"', f'"{APP_PY}"']
+    if cfg.FROZEN:
+        parts = [f'"{sys.executable}"']
+    else:
+        parts = [f'"{pythonw_for(settings)}"', f'"{APP_PY}"']
     if settings.get("autostart_hidden", True):
         parts.append("--autostart")
     return " ".join(parts)

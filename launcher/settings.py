@@ -4,11 +4,20 @@ from __future__ import annotations
 import copy
 import json
 import os
+import sys
 from pathlib import Path
 
-APP_DIR = Path(__file__).resolve().parent.parent
+# 打包成 exe（PyInstaller）后：代码在临时解包目录，数据要落在 exe 旁边
+FROZEN = bool(getattr(sys, "frozen", False))
+if FROZEN:
+    APP_DIR = Path(sys.executable).resolve().parent
+    BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
+else:
+    APP_DIR = Path(__file__).resolve().parent.parent
+    BUNDLE_DIR = APP_DIR
+
 DATA_DIR = APP_DIR / "data"
-WEB_DIR = APP_DIR / "web"
+WEB_DIR = BUNDLE_DIR / "web"
 LOG_DIR = DATA_DIR / "logs"
 RUN_DIR = DATA_DIR / "runs"
 

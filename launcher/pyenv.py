@@ -164,4 +164,8 @@ def effective(settings: dict | None = None) -> str:
     override = (settings.get("python") or "").strip()
     if override and Path(override).exists():
         return override
-    return resolve().get("path", "") or (sys.executable or "")
+    found = resolve().get("path", "")
+    if found:
+        return found
+    # 冻结成 exe 后 sys.executable 是启动器自己，不能当引擎的 Python
+    return "" if cfg.FROZEN else (sys.executable or "")

@@ -1,0 +1,44 @@
+# Build a single-file, self-contained BasaltLauncher.exe with PyInstaller.
+#
+#   python -m pip install pyinstaller
+#   powershell -ExecutionPolicy Bypass -File tools\build.ps1
+#
+# Output: dist\BasaltLauncher.exe
+# The exe bundles the Python runtime and the web/ assets; the engine still needs
+# its own Python with numpy/jinja2/... (reported by Settings -> self-check).
+param(
+    [switch]$Console   # build with a console window (useful for debugging)
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+Push-Location $repo
+try {
+    if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+        throw 'python not found on PATH'
+    }
+    $args = @(
+        '-m', 'PyInstaller',
+        '--noconfirm', '--clean', '--onefile',
+        '--name', 'BasaltLauncher',
+        '--icon', 'web\icon.ico',
+        '--add-data', 'web;web',
+        '--hidden-import', 'winreg',
+        '--exclude-module', 'tkinter',
+        '--exclude-module', 'unittest',
+        '--exclude-module', 'pydoc',
+        'app.py'
+    )
+    if (-not $Console) { $args = $args[0..4] + @('--windowed') + $args[5..($args.Count - 1)] }
+
+    Write-Host "building: python $($args -join ' ')"
+    & python @args
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
+
+    $exe = Join-Path $repo 'dist\BasaltLauncher.exe'
+    if (-not (Test-Path $exe)) { throw "expected $exe" }
+    $size = (Get-Item $exe).Length / 1MB
+    Write-Host ('built: {0} ({1:N1} MB)' -f $exe, $size)
+} finally {
+    Pop-Location
+}
