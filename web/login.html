@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script>
+/* 首帧定主题，跟启动器里选的模式走 */
+(function () {
+  try {
+    var loc = localStorage.getItem("basalt.locale") || "";
+    if (loc && loc !== "zh-CN") document.documentElement.dataset.i18nPending = "1";
+    var mode = localStorage.getItem("basalt.theme") || "auto";
+    var dark = mode === "dark" || (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  } catch (e) {}
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · Basalt 启动器</title>
+<link rel="icon" href="icon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="256x256" href="icon-256.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+  .login-wrap { width: 100%; max-width: 380px; }
+  .login-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 26px 24px 20px; box-shadow: var(--shadow-strong);
+  }
+  .login-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .login-brand .logo { width: 34px; height: 34px; flex: 0 0 34px; }
+  .login-brand-name { font-weight: 700; font-size: 15px; letter-spacing: .2px; }
+  .login-brand-sub { font-size: 11.5px; color: var(--muted); }
+  .login-title { font-size: 17px; font-weight: 650; margin-bottom: 4px; }
+  .login-notice {
+    font-size: 12.5px; line-height: 1.5; color: var(--warn);
+    background: var(--warn-soft); border: 1px solid var(--warn-line);
+    border-radius: 8px; padding: 7px 10px; margin: 8px 0 14px;
+  }
+  .login-fields { display: flex; flex-direction: column; gap: 10px; }
+  .pass-wrap { position: relative; }
+  .pass-wrap input { width: 100%; box-sizing: border-box; padding-right: 42px; }
+  .pass-eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 7px; background: transparent; color: var(--muted-2);
+    cursor: pointer; transition: .15s;
+  }
+  .pass-eye:hover { background: var(--surface-2); color: var(--text); }
+  .pass-eye svg {
+    width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .pass-eye .eye-hide { display: none; }
+  .pass-eye.on .eye-show { display: none; }
+  .pass-eye.on .eye-hide { display: block; }
+  .pass-eye.on { color: var(--accent); }
+
+  .login-fields[hidden] { display: none; }
+  .login-fields input {
+    width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: var(--card); color: var(--text); outline: none;
+  }
+  .login-fields input:focus { border-color: var(--accent-line); }
+  .login-fields input::placeholder { color: var(--muted-2); }
+  .login-err { font-size: 12px; color: var(--fail); min-height: 16px; margin-top: 10px; line-height: 1.5; }
+  .login-btn { width: 100%; margin-top: 12px; padding: 10px; }
+</style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-brand">
+      <img class="logo" src="logo.svg" alt="">
+      <div>
+        <div class="login-brand-name">Basalt</div>
+        <div class="login-brand-sub">启动器</div>
+      </div>
+    </div>
+
+    <div class="login-title">登录</div>
+    <div class="login-notice">陌生人你好，这里是私人服务器入口，请勿访问！</div>
+
+    <div class="login-fields" id="fields-pass">
+      <input id="login-user" type="text" placeholder="用户名" autocomplete="username" spellcheck="false">
+      <div class="pass-wrap">
+        <input id="login-pass" type="password" placeholder="密码" autocomplete="current-password">
+        <button class="pass-eye" id="login-eye" type="button" aria-label="显示密码" title="显示密码">
+          <svg class="eye-show" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/>
+            <circle cx="12" cy="12" r="3.2"/>
+          </svg>
+          <svg class="eye-hide" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z"/>
+            <circle cx="12" cy="12" r="3.2"/>
+            <path d="M4 20 20 4"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <button class="btn primary login-btn" id="login-submit">登录</button>
+    <div class="login-err" id="login-err"></div>
+  </div>
+</div>
+<script src="i18n.js"></script>
+<script src="login.js"></script>
+</body>
+</html>

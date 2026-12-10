@@ -1,0 +1,257 @@
+"""分层规划：把 .basalt 的固定权重/专家池按当前硬件预算分到 显存 / 内存 / 硬盘。
+
+估算依据：
+  - 固定权重（dense_i8、head_i8、hc_fp8、drafter 等）常驻显存
+  - 专家池按「个」分配：显存放得下多少就放多少，剩下进内存常驻，再剩下留在文件按需读
+  - KV 只算全注意力层
+"""
+from __future__ import annotations
+
+import subprocess
+
+from . import packinfo
+from . import telemetry
+
+GiB = 1024 ** 3
+
+
+def _leftover_engines() -> int:
+    """没被本启动器跟踪、却还占着显存的 basalt.exe 进程数。"""
+    code, out = _run(["tasklist", "/FI", "IMAGENAME eq basalt.exe", "/NH"])
+    if code != 0:
+        return 0
+    return out.lower().count("basalt.exe")
+
+
+def _engine_vram_mib() -> int:
+    """引擎自己报告的显存占用（nvidia-smi 在这台机器上不给进程级数字）。
+
+    本启动器没在管这个引擎（外部实例）时，直接问端口上的那个。
+    """
+    try:
+        from . import engine as eng
+        from . import settings as cfg
+        from . import telemetry
+
+        if eng.manager.running():
+            base = eng.manager.base_url()
+            key = eng.manager.api_key or ""
+        else:
+            s = cfg.load()
+            base = f"http://127.0.0.1:{int(s.get('port') or 8080)}"
+            key = str(s.get("api_key") or "")
+        data = telemetry.engine_metrics(base, key)
+        metrics = data.get("metrics") or {}
+        return int(metrics.get("gpu_mem_used") or 0) // (1024 * 1024)
+    except Exception:      # noqa: BLE001
+        return 0
+
+
+def _engine_ram_gib() -> float:
+    """引擎进程实际占的内存（所有 basalt.exe 的 RSS 之和）。"""
+    try:
+        import psutil
+
+        total = 0
+        for proc in psutil.process_iter(["name", "memory_info"]):
+            if (proc.info.get("name") or "").lower() == "basalt.exe":
+                info = proc.info.get("memory_info")
+                if info:
+                    total += info.rss
+        return total / GiB
+    except Exception:      # noqa: BLE001
+        return 0.0
+
+
+def _vram_by_process() -> tuple[int, int, int]:
+    """(总显存 MiB, 已用 MiB, 本引擎占用 MiB)。已用含图形进程。"""
+    total = used = 0
+    code, out = _run([
+        "nvidia-smi",
+        "--query-gpu=memory.total,memory.used",
+        "--format=csv,noheader,nounits",
+    ])
+    if code == 0 and out.strip():
+        parts = [p.strip() for p in out.strip().splitlines()[0].split(",")]
+        try:
+            total = int(float(parts[0]))
+            used = int(float(parts[1]))
+        except (ValueError, IndexError):
+            total = used = 0
+    return total, used, _engine_vram_mib()
+
+
+def _run(args: list[str], timeout: float = 10.0) -> tuple[int, str]:
+    try:
+        proc = subprocess.run(args, capture_output=True, text=True, encoding="mbcs",
+                              errors="replace", timeout=timeout, creationflags=0x08000000)
+        return proc.returncode, proc.stdout or ""
+    except Exception:      # noqa: BLE001
+        return 1, ""
+
+
+def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict:
+    info = packinfo.load(model_path)
+    if not info.get("ok"):
+        return {"ok": False, "error": info.get("error", "读不到模型文件")}
+
+    o = overrides or {}
+
+    def pick(key: str, default):
+        value = o.get(key)
+        return default if value in (None, "") else value
+
+    ctx = int(pick("ctx", settings.get("max_context") or 8192))
+    kv_type = str(pick("kv", settings.get("kv") or "int8"))
+    max_running = int(pick("max_running", settings.get("max_running") or 8))
+    vram_reserve = int(pick("vram_reserve_mib", settings.get("vram_reserve_mib") or 700))
+    ram_reserve = int(pick("ram_reserve_mib", settings.get("ram_reserve_mib") or 2048))
+    expert_cache_raw = pick("expert_cache", settings.get("expert_cache") or "auto")
+
+    arch = info["arch"]
+    n_experts = max(int(arch.get("experts") or 0), 1)
+    per_expert_gib = info["experts_gib"] / n_experts
+    fixed_gib = info["fixed_gib"]
+    kv_total = packinfo.kv_gib(arch, ctx, kv_type)
+
+    vram_total_mib, vram_used_mib, engine_used_mib = _vram_by_process()
+    # 引擎自报的数字常常就是整卡占用，减完可能为 0；桌面/浏览器总会占一点，给个下限
+    vram_other_mib = max(vram_used_mib - engine_used_mib, 700)
+    # 引擎还要给 CUDA 图 / scratch / 头留地方，实测约 1.5 GiB
+    graph_mib = 1536
+    vram_total = vram_total_mib / 1024
+    vram_free_budget = max(vram_total - vram_other_mib / 1024 - vram_reserve / 1024 - graph_mib / 1024, 0)
+
+    ram = telemetry.snapshot()["memory"]
+    engine_ram_gib = _engine_ram_gib()          # 引擎已经在跑时，它占的内存要从「已用」里还回来
+    ram_avail = ram["available"] / GiB + engine_ram_gib
+    ram_budget = max(ram_avail - ram_reserve / 1024 - 1.0, 0)     # 1 GiB 给锁页拷贝/文件缓存
+
+    room_for_experts = vram_free_budget - fixed_gib - kv_total
+    if room_for_experts <= 0:
+        experts_gpu = 0
+    else:
+        experts_gpu = min(n_experts, int(room_for_experts // per_expert_gib))
+    requested_cache = None
+    if str(expert_cache_raw).lower() not in ("auto", "", "none"):
+        try:
+            requested_cache = int(expert_cache_raw)
+        except ValueError:
+            requested_cache = None
+        if requested_cache is not None:
+            experts_gpu = min(experts_gpu, max(requested_cache, 0))
+
+    remaining = n_experts - experts_gpu
+    # 贪心：不设「常驻专家预算」上限，内存能用多少就放多少（只留系统预留与锁页下限）
+    ram_room_gib = ram_budget
+    experts_ram = min(remaining, int(ram_room_gib // per_expert_gib)) if per_expert_gib else remaining
+    experts_ram = max(experts_ram, 0)
+    experts_file = n_experts - experts_gpu - experts_ram
+    free_room_gib = max(ram_budget - experts_ram * per_expert_gib, 0)
+
+    gpu_used = fixed_gib + experts_gpu * per_expert_gib + kv_total
+    ram_used = experts_ram * per_expert_gib + ram_reserve / 1024
+    file_used = experts_file * per_expert_gib
+    ple_gib = info["file_gib"]
+
+    tips = []
+    level = "ok"
+    leftover = _leftover_engines()
+    tracked = False
+    try:
+        from . import engine as eng
+
+        tracked = eng.manager.running() or bool(eng.manager._external_info)
+    except Exception:      # noqa: BLE001
+        tracked = False
+    if leftover and not tracked:
+        tips.append(f"检测到 {leftover} 个没被启动器跟踪的 basalt.exe 还在占显存"
+                    "（多半是上次强退留下的），先到「运行」页停止或重启启动器")
+    if experts_gpu == 0 and fixed_gib + kv_total > vram_free_budget:
+        level = "fail"
+        title = "显存连固定权重都放不下"
+        message = f"需要 {fixed_gib + kv_total:.1f} GiB（权重 {fixed_gib:.1f} + KV {kv_total:.1f}），可用只有 {vram_free_budget:.1f} GiB"
+        tips.append("降低上下文或把 KV 精度换成 int8/nvfp4")
+        tips.append("关掉占用显存的程序（浏览器、其它推理服务）")
+    elif experts_file > 0:
+        level = "warn"
+        title = f"{experts_file} 个专家留在文件里按需读取"
+        message = (f"已经把所有能用的内存都给了模型（显存放 {experts_gpu} 个、内存放 {experts_ram} 个），"
+                   f"还剩 {experts_file} 个（约 {file_used:.1f} GiB）放不下，只能读盘")
+        tips.append("关掉其它占内存/显存的程序，或把「内存预留」再调小一点（当前 "
+                    f"{ram_reserve} MiB）给专家腾地方")
+        tips.append("把上下文调小（现在 "
+                    f"{ctx:,}）也能腾出显存，多放几个专家")
+    else:
+        title = "全部专家都能放进显存 + 内存"
+        message = f"显存 {experts_gpu} 个、内存 {experts_ram} 个，运行时不读专家文件"
+
+    if requested_cache is not None and requested_cache > experts_gpu:
+        tips.append(f"指定的专家缓存 {requested_cache} 个超过显存能放下的 {experts_gpu} 个，按 {experts_gpu} 个算")
+
+    return {
+        "ok": True,
+        "model": {
+            "path": info["path"],
+            "name": info["name"],
+            "size_gib": info["size_gib"],
+            "fixed_gib": round(fixed_gib, 2),
+            "experts_gib": round(info["experts_gib"], 2),
+            "expert_count": n_experts,
+            "per_expert_mib": round(per_expert_gib * 1024, 1),
+            "layers": arch.get("layers"),
+            "attention_layers": arch.get("attention_layers"),
+            "ple_gib": round(ple_gib, 2),
+            "expert_format": info["meta"].get("expert_format", ""),
+        },
+        "knobs": {
+            "ctx": ctx,
+            "kv": kv_type,
+            "max_running": max_running,
+            "vram_reserve_mib": vram_reserve,
+            "ram_reserve_mib": ram_reserve,
+            "expert_cache": str(expert_cache_raw),
+        },
+        "hw": {
+            "vram_total_mib": vram_total_mib,
+            "vram_other_mib": vram_other_mib,
+            "ram_total_gib": round(ram["total"] / GiB, 1),
+            "ram_available_gib": round(ram_avail, 1),
+        },
+        "tiers": [
+            {
+                "key": "gpu",
+                "label": "显卡",
+                "total_gib": round(vram_total, 1),
+                "used_gib": round(gpu_used, 2),
+                "parts": [
+                    {"label": "固定权重（注意力/头/drafter）", "gib": round(fixed_gib, 2)},
+                    {"label": f"专家缓存 · {experts_gpu} 个", "gib": round(experts_gpu * per_expert_gib, 2)},
+                    {"label": f"KV（{kv_type} · {ctx:,} ctx）", "gib": round(kv_total, 3)},
+                    {"label": "其它程序 / 计算图", "gib": round((vram_other_mib + graph_mib) / 1024, 2)},
+                ],
+            },
+            {
+                "key": "ram",
+                "label": "内存",
+                "total_gib": round(ram["total"] / GiB, 1),
+                "used_gib": round(ram_used, 2),
+                "parts": [
+                    {"label": f"常驻专家 · {experts_ram} 个", "gib": round(experts_ram * per_expert_gib, 2)},
+                    {"label": "系统预留", "gib": round(ram_reserve / 1024, 2)},
+                    {"label": "其余程序", "gib": round(max((ram["total"] - ram["available"]) / GiB - engine_ram_gib, 0), 2)},
+                ],
+            },
+            {
+                "key": "disk",
+                "label": "硬盘 · 按需读取",
+                "total_gib": info["size_gib"],
+                "used_gib": round(file_used + ple_gib, 2),
+                "parts": [
+                    {"label": f"留在文件的专家 · {experts_file} 个", "gib": round(file_used, 2)},
+                    {"label": "n-gram 表（PLE，流式读）", "gib": round(ple_gib, 2)},
+                ],
+            },
+        ],
+        "verdict": {"level": level, "title": title, "message": message, "tips": tips[:3]},
+    }

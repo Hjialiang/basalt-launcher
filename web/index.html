@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script>
+/* 首帧就把主题定下来，避免刷新时先白后黑 */
+(function () {
+  try {
+    var loc = localStorage.getItem("basalt.locale") || "";
+    if (loc && loc !== "zh-CN") document.documentElement.dataset.i18nPending = "1";
+    var mode = localStorage.getItem("basalt.theme") || "auto";
+    var dark = mode === "dark" || (mode === "auto" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  } catch (e) {}
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basalt 启动器</title>
+<link rel="icon" href="icon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="256x256" href="icon-256.png">
+<link rel="apple-touch-icon" href="icon-256.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z"/></symbol>
+  <symbol id="i-models" viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5L12 3zM3 12l9 4.5L21 12M3 16.5 12 21l9-4.5"/></symbol>
+  <symbol id="i-run" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 4H4v12h4v4l5-4h7z"/><path d="M8 9h8M8 12h5"/></symbol>
+  <symbol id="i-detect" viewBox="0 0 24 24"><path d="m3 12 3-3 3 3 3-6 3 12 3-6 3 3"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 9h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+            <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="26" height="26" role="img" aria-label="Basalt 启动器">
+      <title>Basalt 启动器</title>
+  <defs>
+          <linearGradient id="basalt-core" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#8FB5FF"/>
+            <stop offset="0.55" stop-color="#4176E6"/>
+            <stop offset="1" stop-color="#2B4FA8"/>
+          </linearGradient>
+        </defs>
+        <polygon points="24.21,10.40 31.22,14.45 31.22,22.55 24.21,26.60 17.19,22.55 17.19,14.45" fill="var(--logo-3, #3f4a55)"/>
+        <polygon points="39.79,10.40 46.81,14.45 46.81,22.55 39.79,26.60 32.78,22.55 32.78,14.45" fill="var(--logo-2, #2e3640)"/>
+        <polygon points="16.41,23.90 23.43,27.95 23.43,36.05 16.41,40.10 9.40,36.05 9.40,27.95" fill="var(--logo-1, #242b33)"/>
+        <polygon points="47.59,23.90 54.60,27.95 54.60,36.05 47.59,40.10 40.57,36.05 40.57,27.95" fill="var(--logo-2, #2e3640)"/>
+        <polygon points="24.21,37.40 31.22,41.45 31.22,49.55 24.21,53.60 17.19,49.55 17.19,41.45" fill="var(--logo-2, #2e3640)"/>
+        <polygon points="39.79,37.40 46.81,41.45 46.81,49.55 39.79,53.60 32.78,49.55 32.78,41.45" fill="var(--logo-1, #242b33)"/>
+        <polygon points="32.00,23.90 39.01,27.95 39.01,36.05 32.00,40.10 24.99,36.05 24.99,27.95" fill="url(#basalt-core)"/>
+        <polygon points="28.60,26.40 38.60,32.00 28.60,37.60" fill="#0e1114"/>
+    </svg>
+     
+      <div>
+        <div class="brand-name">Basalt</div>
+        <div class="brand-sub">启动器</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button class="nav-item active" data-page="overview" title="概览"><svg><use href="#i-overview"/></svg>概览</button>
+      <button class="nav-item" data-page="models" title="模型管理"><svg><use href="#i-models"/></svg>模型管理</button>
+      <button class="nav-item" data-page="run" title="运行"><svg><use href="#i-run"/></svg>运行</button>
+      <button class="nav-item" data-page="chat" title="对话测试"><svg><use href="#i-chat"/></svg>对话测试</button>
+      <button class="nav-item" data-page="monitor" title="监测"><svg><use href="#i-detect"/></svg>监测</button>
+      <button class="nav-item" data-page="settings" title="设置"><svg><use href="#i-settings"/></svg>设置</button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-status" id="side-status">
+        <span class="dot dot-idle" id="side-dot"></span>
+        <div>
+          <div class="side-status-main" id="side-status-main">未运行</div>
+          <div class="side-status-sub" id="side-status-sub">等待启动</div>
+        </div>
+      </div>
+      <div class="side-ver">v1.0.0 · Basalt 0.7.1</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-title" id="page-title">概览</div>
+      <div class="topbar-right">
+        <div class="chip chip-engine" id="top-engine" title="推理引擎">Basalt</div>
+        <div class="chip" id="top-model" title="当前模型">未选择模型</div>
+        <div class="pill" id="top-state"><span class="dot dot-idle"></span>未运行</div>
+      </div>
+    </header>
+
+    <div class="scroll">
+      <!-- ================= 概览 ================= -->
+      <section class="page" id="page-overview">
+        <div class="hero card">
+          <div class="hero-col">
+            <div class="hero-label">推理引擎 · Engine</div>
+            <div class="hero-name">
+              <span id="ov-engine-name">Basalt</span>
+              <span class="ver-pill" id="ov-engine-ver">—</span>
+            </div>
+            <div class="hero-meta" id="ov-engine-meta">未启动</div>
+            <div class="hero-actions">
+              <button class="btn primary" id="ov-start">启动</button>
+              <button class="btn" id="ov-restart">重启</button>
+              <button class="btn ghost" id="ov-stop">停止</button>
+            </div>
+          </div>
+          <div class="hero-col">
+            <div class="hero-label">模型 · Model</div>
+            <div class="hero-name" id="ov-model">未选择模型</div>
+            <div class="hero-meta" id="ov-model-meta">到「模型管理」导入 .basalt</div>
+            <div class="hero-path" id="ov-model-path"></div>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <div class="card stat">
+            <div class="stat-head"><span>解码速度</span><span class="hint" id="ov-dec-hint">—</span></div>
+            <div class="stat-value"><b id="ov-dec">—</b><i>tok/s</i></div>
+            <canvas class="spark" id="ov-spark" width="300" height="56"></canvas>
+          </div>
+          <div class="card stat">
+            <div class="stat-head"><span>预填充速度</span><span class="hint">最近一次请求</span></div>
+            <div class="stat-value"><b id="ov-pre">—</b><i>tok/s</i></div>
+            <div class="stat-foot" id="ov-pre-foot">—</div>
+          </div>
+          <div class="card stat">
+            <div class="stat-head"><span>投机解码</span><span class="hint">草稿命中</span></div>
+            <div class="stat-value"><b id="ov-acc">—</b><i id="ov-acc-unit">%</i></div>
+            <div class="stat-foot" id="ov-acc-foot">—</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card">
+            <div class="card-head"><span>显存</span><span class="hint" id="ov-vram-text">—</span></div>
+            <div class="bar"><i id="ov-vram-bar"></i></div>
+            <div class="card-head mt"><span>内存</span><span class="hint" id="ov-ram-text">—</span></div>
+            <div class="bar"><i class="ram" id="ov-ram-bar"></i></div>
+            <div class="gpu-line" id="ov-gpu">—</div>
+          </div>
+          <div class="card">
+            <div class="card-head"><span>热门 .basalt 模型 · <span id="hot-source">HuggingFace</span></span>
+              <div class="head-actions">
+                <span class="hint" id="hot-state">—</span>
+                <button class="mini" id="hot-source-btn">切换来源</button>
+                <button class="mini" id="hot-refresh">刷新</button>
+              </div>
+            </div>
+            <div id="hot-list" class="hot-list"><div class="empty-sub">正在拉取…</div></div>
+            <div id="hot-note" class="hot-note" hidden></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>引擎日志</span><a class="mini" href="#run" id="ov-log-more">详细日志</a></div>
+          <pre class="log mini-log" id="ov-log">（暂无日志）</pre>
+        </div>
+      </section>
+
+      <!-- ================= 模型管理 ================= -->
+      <section class="page" id="page-models" hidden>
+        <div class="card">
+          <div class="card-head">
+            <span>已导入的模型</span>
+            <div class="head-actions">
+              <button class="btn small" id="md-import">导入 .basalt 文件…</button>
+              <button class="btn small ghost" id="md-refresh">刷新</button>
+            </div>
+          </div>
+          <p class="note">只支持手动导入：选一个本机的 <code>.basalt</code> 文件登记进来，不会联网下载。启动器也会自动扫描设置里的模型目录。</p>
+          <div class="table-wrap">
+            <table class="table" id="md-table">
+              <thead><tr><th>模型</th><th>大小</th><th>格式</th><th>文件</th><th class="right">操作</th></tr></thead>
+              <tbody id="md-body"></tbody>
+            </table>
+            <div class="empty" id="md-empty" hidden>
+              <div class="empty-title">还没有模型</div>
+              <div class="empty-sub">点右上角「导入 .basalt 文件…」，或把模型放进模型目录后点「刷新」</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>手动登记路径</span></div>
+          <div class="row">
+            <input class="input grow" id="md-path" placeholder="例如 D:\AI\models\Qwen4-35B-A3B-NVFP4.basalt">
+            <button class="btn small" id="md-path-add">登记</button>
+          </div>
+          <p class="note">适合模型放在移动硬盘或别的目录时用；只登记路径，不改动文件。</p>
+        </div>
+      </section>
+
+      <!-- ================= 运行 ================= -->
+      <section class="page" id="page-run" hidden>
+
+        <div class="card plan-card">
+          <div class="card-head">
+            <span>占用预估 <span class="hint">显存 / 内存 / 硬盘</span></span>
+            <div class="head-actions">
+              <span class="hint" id="plan-updated">—</span>
+              <button class="mini" id="plan-refresh">重新预估</button>
+            </div>
+          </div>
+          <p class="plan-summary" id="plan-summary">—</p>
+          <div class="plan-tiers">
+            <div class="tier" id="tier-gpu">
+              <div class="tier-head">
+                <span class="tier-name">显卡 · <b id="plan-gpu-name">GPU</b></span>
+                <span class="tier-num" id="tier-gpu-num">—</span>
+              </div>
+              <div class="tier-bar" id="tier-gpu-bar"></div>
+              <div class="tier-parts" id="tier-gpu-parts"></div>
+            </div>
+            <div class="tier" id="tier-ram">
+              <div class="tier-head">
+                <span class="tier-name">内存 · DDR</span>
+                <span class="tier-num" id="tier-ram-num">—</span>
+              </div>
+              <div class="tier-bar ram" id="tier-ram-bar"></div>
+              <div class="tier-parts" id="tier-ram-parts"></div>
+            </div>
+            <div class="tier" id="tier-disk">
+              <div class="tier-head">
+                <span class="tier-name">硬盘 · 按需读取</span>
+                <span class="tier-num" id="tier-disk-num">—</span>
+              </div>
+              <div class="tier-bar disk" id="tier-disk-bar"></div>
+              <div class="tier-parts" id="tier-disk-parts"></div>
+            </div>
+          </div>
+          <div class="plan-verdict" id="plan-verdict" hidden></div>
+        </div>
+
+        <div class="run-grid">
+          <div class="card">
+            <div class="card-head"><span>启动参数</span><span class="hint" id="run-saved">改动会自动保存</span></div>
+            <div class="field-note run-lock" id="run-lock-note" hidden>模型正在运行，参数已锁定；点「停止」之后才能修改。</div>
+            <div class="form">
+              <label class="field">
+                <span>模型</span>
+                <select id="run-model"></select>
+              </label>
+              <div class="field-row">
+                <label class="field"><span>端口</span><input type="number" id="run-port" min="1" max="65535"></label>
+                <label class="field">
+                  <span>最大上下文</span>
+                  <select id="run-ctx"></select>
+                  <span class="field-note" id="run-ctx-note">—</span>
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>KV 精度</span>
+                  <select id="run-kv">
+                    <option value="int8">int8（推荐）</option>
+                    <option value="fp16">fp16</option>
+                    <option value="nvfp4">nvfp4</option>
+                    <option value="q4_0">q4_0</option>
+                  </select>
+                </label>
+                <label class="field"><span>并发槽位</span><input type="number" id="run-running" min="1" max="64"></label>
+                <label class="field"><span>视觉</span>
+                  <select id="run-vision">
+                    <option value="dynamic">dynamic（按需）</option>
+                    <option value="off">off（关闭）</option>
+                    <option value="cpu">cpu（慢）</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>专家表读取</span>
+                  <select id="run-ple">
+                    <option value="direct">direct（走 SSD）</option>
+                    <option value="ram">ram（锁进内存）</option>
+                  </select>
+                </label>
+                <label class="field"><span>投机窗口</span><input type="number" id="run-spec" min="0" max="16"></label>
+                <label class="field"><span>专家缓存（auto 或个数）</span><input id="run-cache" placeholder="auto"></label>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>显存预留（MiB）</span><input type="number" id="run-vram" min="256"></label>
+                <label class="field"><span>内存预留（MiB）</span><input type="number" id="run-ram" min="0"></label>
+              </div>
+              <label class="field">
+                <span>附加参数（高级）</span>
+                <input id="run-extra" placeholder="例如 --vram-elastic --adapt-every 2">
+              </label>
+              <label class="check">
+                <input type="checkbox" id="run-lan">
+                <span>允许局域网访问（0.0.0.0 + API Key）</span>
+              </label>
+            </div>
+            <div class="form-actions">
+              <button class="btn primary" id="run-start">保存并启动</button>
+              <button class="btn" id="run-restart">重启</button>
+              <button class="btn ghost" id="run-stop">停止</button>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head"><span>模型接口（给 Agent 用）</span><span class="hint">端口 <b id="run-api-port">8080</b></span></div>
+              <div class="kv-line"><span>OpenAI</span><code id="run-openai">—</code><button class="mini" data-copy="run-openai">复制</button></div>
+              <div class="kv-line"><span>Anthropic</span><code id="run-anthropic">—</code><button class="mini" data-copy="run-anthropic">复制</button></div>
+              <div class="kv-line"><span>局域网</span><code id="run-lan-url">—</code><button class="mini" data-copy="run-lan-url">复制</button></div>
+              <div class="kv-line"><span>API Key</span>
+                <input class="input" id="run-key" placeholder="留空则启动时自动生成">
+                <button class="mini" id="run-key-gen">生成</button>
+                <button class="mini" id="run-key-copy">复制</button>
+                <button class="mini" id="run-key-save">保存</button>
+              </div>
+              <div class="kv-line"><span>模型名</span><code id="run-model-name">—</code><button class="mini" data-copy="run-model-name">复制</button></div>
+              <p class="note">局域网访问时，客户端填 <code>http://本机IP:端口/v1</code>，并在 Header 里带 <code>Authorization: Bearer &lt;API Key&gt;</code>。</p>
+            </div>
+
+            <div class="card grow-card">
+              <div class="card-head">
+                <span>控制台</span>
+                <div class="head-actions">
+                  <span class="hint" id="run-log-state">未运行</span>
+                  <button class="mini" id="run-log-clear">清空</button>
+                </div>
+              </div>
+              <pre class="log" id="run-log">（启动后这里显示引擎输出）</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 对话（性能自测） ================= -->
+      <section class="page" id="page-chat" hidden>
+        <div class="card chat-card">
+          <div class="card-head">
+            <span>对话 · 性能自测</span>
+            <div class="head-actions">
+              <span class="hint" id="chat-model">—</span>
+              <button class="mini" id="chat-clear">清空对话</button>
+            </div>
+          </div>
+
+          <div class="chat-log" id="chat-log">
+            <div class="chat-empty">发一条消息试试。每条回复下面会写明首字延迟、解码速度、预填充速度和草稿命中率，右下角是本次会话的统计。</div>
+          </div>
+
+          <div class="chat-stats" id="chat-stats" hidden>
+            <div class="cs"><span>首字</span><b id="cs-ttft">—</b></div>
+            <div class="cs"><span>解码</span><b id="cs-decode">—</b></div>
+            <div class="cs"><span>预填充</span><b id="cs-prefill">—</b></div>
+            <div class="cs"><span>草稿命中</span><b id="cs-draft">—</b></div>
+            <div class="cs"><span>本次 tokens</span><b id="cs-tokens">—</b></div>
+            <div class="cs"><span>会话平均 / 最好</span><b id="cs-avg">—</b></div>
+          </div>
+          <div class="chat-ctx" id="chat-ctx" hidden></div>
+
+          <div class="chat-opts">
+            <label class="opt" title="采样温度：0 = 每次都给最可能的词（可复现），1 = 模型出厂默认，越高越发散">温度 <input type="number" id="chat-temp" min="0" max="2" step="0.1" value="1"></label>
+            <label class="opt" title="单次回复最多生成多少 token；太小会被截断（finish_reason=length）">最大输出
+              <select id="chat-maxtok">
+                <option value="512">512</option>
+                <option value="1024">1024</option>
+                <option value="2048" selected>2048</option>
+                <option value="4096">4096</option>
+                <option value="8192">8192</option>
+              </select>
+            </label>
+            <label class="opt" title="思考档位：off 不写推理过程最快；high/xhigh 先推理再回答，更慢也更稳">思考
+              <select id="chat-effort">
+                <option value="off">off（最快）</option>
+                <option value="low">low</option>
+                <option value="medium">medium</option>
+                <option value="high">high</option>
+                <option value="xhigh">xhigh</option>
+              </select>
+            </label>
+            <span class="hint" id="chat-hint"></span>
+          </div>
+          <div class="chat-tips">温度 0 = 每次一样 · 1 = 模型出厂默认 · 越高越发散；只影响怎么采样，不影响上下文长度。测速度时建议固定温度再对比。</div>
+
+          <div class="chat-input">
+            <textarea id="chat-text" rows="2" placeholder="输入内容，Enter 发送，Shift+Enter 换行"></textarea>
+            <button class="btn primary" id="chat-send">发送</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 监测 ================= -->
+      <section class="page" id="page-monitor" hidden>
+        <div class="grid2">
+          <div class="card meter">
+            <div class="card-head"><span>CPU</span><span class="hint" id="hw-cpu-meta">—</span></div>
+            <div class="meter-value"><b id="hw-cpu">—</b><i>%</i></div>
+            <div class="bar"><i id="hw-cpu-bar"></i></div>
+            <div class="meter-foot" id="hw-cpu-foot">—</div>
+          </div>
+          <div class="card meter">
+            <div class="card-head"><span>内存 · DDR</span><span class="hint" id="hw-mem-meta">—</span></div>
+            <div class="meter-value"><b id="hw-mem">—</b><i>%</i></div>
+            <div class="bar"><i class="ram" id="hw-mem-bar"></i></div>
+            <div class="meter-foot" id="hw-mem-foot">—</div>
+          </div>
+        </div>
+
+        <div class="grid2">
+          <div class="card meter">
+            <div class="card-head"><span>磁盘 · SSD</span><span class="hint" id="hw-disk-meta">C:</span></div>
+            <div class="meter-value"><b id="hw-disk">—</b><i>%</i></div>
+            <div class="bar"><i class="disk" id="hw-disk-bar"></i></div>
+            <div class="meter-foot" id="hw-disk-foot">—</div>
+          </div>
+          <div class="card meter">
+            <div class="card-head"><span>GPU</span><span class="hint" id="hw-gpu-meta">—</span></div>
+            <div class="meter-value"><b id="hw-gpu">—</b><i>%</i></div>
+            <div class="bar"><i id="hw-gpu-bar"></i></div>
+            <div class="meter-foot" id="hw-gpu-foot">—</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span>Basalt 引擎</span>
+            <div class="head-actions">
+              <span class="hint" id="ens-state">未运行</span>
+            </div>
+          </div>
+          <div class="stats6">
+            <div class="cs"><span>解码</span><b id="ens-decode">—</b></div>
+            <div class="cs"><span>预填充</span><b id="ens-prefill">—</b></div>
+            <div class="cs"><span>草稿命中</span><b id="ens-draft">—</b></div>
+            <div class="cs"><span>前缀命中</span><b id="ens-prefix">—</b></div>
+            <div class="cs"><span>运行 / 排队</span><b id="ens-slots">—</b></div>
+            <div class="cs"><span>累计 tokens</span><b id="ens-tokens">—</b></div>
+          </div>
+          <div class="meter-foot" id="ens-foot">—</div>
+          <canvas class="spark wide" id="ens-spark" height="72"></canvas>
+        </div>
+
+
+        <div class="card">
+          <div class="card-head">
+            <span>专家图</span>
+            <div class="head-actions">
+              <span class="hint" id="exp-meta">—</span>
+            </div>
+          </div>
+          <div class="exp-legend" id="exp-legend">—</div>
+          <canvas class="exp-map" id="exp-map" height="220"></canvas>
+          <div class="meter-foot" id="exp-foot">引擎没在运行：到「运行」里启动后这里会显示每个专家住在哪一层。</div>
+        </div>
+        <div class="card">
+          <div class="card-head"><span>本机</span></div>
+          <div class="machine" id="dt-machine">—</div>
+        </div>
+      </section>
+
+      <!-- ================= 设置 ================= -->
+      <section class="page" id="page-settings" hidden>
+
+        <div class="card">
+          <div class="card-head">
+            <span>启动器自检</span>
+            <div class="head-actions">
+              <span class="hint" id="dt-at">—</span>
+              <button class="btn small" id="dt-run">重新检测</button>
+              <button class="btn small ghost" id="dt-test">测试请求</button>
+            </div>
+          </div>
+
+          <div class="form">
+            <label class="field">
+              <span>Basalt 引擎目录</span>
+              <div class="row">
+                <input class="input grow" id="st-engine" placeholder="C:\AI-Models\basalt-v0.7.1-windows-x64">
+                <button class="btn small ghost" data-pick="dir" data-target="st-engine">浏览…</button>
+              </div>
+            </label>
+            <div class="field">
+              <span>模型目录（启动器会扫描这些目录里的 .basalt）</span>
+              <div id="st-dirs" class="dirs"></div>
+              <div class="row">
+                <button class="btn small ghost" id="st-dir-add">添加目录…</button>
+                <button class="btn small" id="st-scan">扫描路径</button>
+                <button class="btn small primary" id="st-save-paths">保存路径</button>
+              </div>
+            </div>
+            <div id="scan-result" class="scan-result" hidden></div>
+          </div>
+
+          <div class="checks" id="dt-summary">
+            <div class="check-count"><b id="dt-ok">0</b><span>通过</span></div>
+            <div class="check-count warn"><b id="dt-warn">0</b><span>注意</span></div>
+            <div class="check-count fail"><b id="dt-fail">0</b><span>失败</span></div>
+          </div>
+          <div class="items" id="dt-items"><div class="empty-sub">点「重新检测」开始</div></div>
+          <div class="test-body" id="dt-test-body" hidden></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>开机与自动运行</span><span class="hint" id="st-autostart-state">—</span></div>
+          <div class="form">
+            <label class="check"><input type="checkbox" id="st-autostart"><span>开机自启（登录 Windows 后自动运行本启动器）</span></label>
+            <label class="check sub"><input type="checkbox" id="st-autostart-hidden"><span>自启时在后台运行，不弹出窗口（之后双击快捷方式即可打开界面）</span></label>
+            <label class="field">
+              <span>启动后自动运行模型</span>
+              <select id="st-auto-model"></select>
+              <span class="field-note">选「不自动运行」则每次启动后需要手动点「启动」；引擎已在运行时不会重复启动。</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="st-save2">保存设置</button>
+            <button class="btn ghost" id="st-copy-autostart">复制自启命令</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>启动器关闭行为</span></div>
+          <div class="form">
+            <label class="check"><input type="checkbox" id="st-stop-exit"><span>关闭启动器时停止引擎</span></label>
+            <label class="field">
+              <span>窗口心跳超时（秒，0 = 不自动退出）</span>
+              <input type="number" id="st-watchdog" min="0">
+              <span class="field-note">界面窗口关掉后，超过这个时间没收到心跳，启动器就退出；设 0 则一直在后台守着引擎，之后双击快捷方式还能打开界面。</span>
+            </label>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="st-save">保存设置</button>
+            <button class="btn ghost" id="st-open-data">打开数据目录</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>外观</span><span class="hint" id="st-theme-state">—</span></div>
+          <div class="form">
+            <div class="field">
+              <span>界面语言</span>
+              <select id="st-locale">
+                <option value="auto">跟随系统</option>
+                <option value="zh-CN">简体中文</option>
+                <option value="zh-TW">繁體中文</option>
+                <option value="en">English</option>
+                <option value="ja">日本語</option>
+              </select>
+            </div>
+            <div class="field">
+              <span>配色</span>
+              <div class="theme-picker" id="st-theme">
+                <button class="theme-opt" data-theme-opt="auto">
+                  <b>跟随系统</b><span>Windows 切深色时一起变</span>
+                </button>
+                <button class="theme-opt" data-theme-opt="light">
+                  <b>白天</b><span>白底深字</span>
+                </button>
+                <button class="theme-opt" data-theme-opt="dark">
+                  <b>夜间</b><span>深底浅字</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>模型榜单来源</span><span class="hint" id="st-src-state">—</span></div>
+          <div class="form">
+            <div class="field-row">
+              <label class="field"><span>来源</span>
+                <select id="st-model-source">
+                  <option value="huggingface">HuggingFace（公开，无需账号）</option>
+                  <option value="modelscope">魔搭 ModelScope（需要访问令牌）</option>
+                </select>
+              </label>
+              <label class="field"><span>魔搭访问令牌（选魔搭时必填）</span>
+                <input id="st-ms-token" placeholder="魔搭 → 个人中心 → 访问令牌">
+              </label>
+            </div>
+            <span class="field-note">概览页的「热门 .basalt 模型」按这里的选择拉取；令牌只存在本机。所选来源不可用时会临时改用另一个，并在卡片上标注原因。</span>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="st-src-save">保存来源</button>
+            <button class="btn ghost" id="st-src-test">立即拉一次</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>登录</span><span class="hint" id="st-auth-state">—</span></div>
+          <div class="form">
+            <div class="field-row">
+              <label class="field"><span>用户名</span><input id="st-auth-user" placeholder="admin" autocomplete="off"></label>
+              <label class="field"><span>新密码（留空 = 不改）</span><input id="st-auth-pass" type="password" autocomplete="new-password"></label>
+              <label class="field"><span>确认新密码</span><input id="st-auth-pass2" type="password" autocomplete="new-password"></label>
+            </div>
+            <div class="field-row">
+              <label class="field"><span>失败几次后锁定（次）</span><input type="number" id="st-auth-fails" min="1" max="99"></label>
+              <label class="field"><span>锁定多久（分钟）</span><input type="number" id="st-auth-lock" min="1" max="1440"></label>
+            </div>
+            <span class="field-note">本机（127.0.0.1）打开免登录；用局域网 IP / 别的电脑的浏览器打开时需要这里的用户名和密码。没设密码时外部访问会被拒绝。</span>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="st-auth-save">保存账号</button>
+            <button class="btn ghost" id="st-auth-logout">退出当前登录</button>
+            <button class="btn ghost" id="st-auth-unlock">解除所有锁定</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>启动器界面 · 局域网</span><span class="hint" id="st-web-state">未开启</span></div>
+          <div class="form">
+            <label class="check"><input type="checkbox" id="st-web-lan"><span>允许局域网内其他电脑用浏览器打开本启动器</span></label>
+            <label class="field"><span>访问码（其他电脑打开时需要）</span>
+              <div class="row">
+                <input class="input grow" id="st-web-token" placeholder="留空则自动生成">
+                <button class="btn small ghost" id="st-web-gen">生成</button>
+                <button class="btn small ghost" id="st-web-copy">复制链接</button>
+              </div>
+              <span class="field-note" id="st-web-note">访问码是地址里的<b>路径前缀</b>：<code>http://主机:端口/&lt;访问码&gt;/</code>。不带这个前缀，远端一律 404——用来挡公网扫描脚本，不是登录密码。这里给的是<b>启动器界面</b>（人用浏览器管理），不是模型接口；模型接口在「运行」页。Windows 通常已自动放行 pythonw.exe，若对方连不上，以管理员身份运行一次 allow-firewall.ps1。</span>
+            </label>
+            <div class="field">
+              <span>本机界面地址</span>
+              <div class="addr small" id="st-web-local">—</div>
+            </div>
+            <div class="field">
+              <span>局域网界面地址</span>
+              <div class="addr small" id="st-web-urls">—</div>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn primary" id="st-web-apply">保存并应用</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

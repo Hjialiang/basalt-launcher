@@ -1,0 +1,169 @@
+# Basalt 启动器
+
+给 [Basalt](https://github.com/jesdga95/basalt) 推理引擎做的本地图形启动器：管模型、配启动参数、看硬件与引擎指标、开局域网访问。**不含对话产品功能**——对话交给你的 Agent / 客户端，用这里给出的 `http://127.0.0.1:8080/v1` 接入。
+
+界面用 Python 标准库起一个本地 HTTP 服务，再用 Edge 的应用模式窗口打开（独立用户目录，不污染浏览记录）。不依赖任何第三方 Python 包。
+
+![概览](docs/overview.png)
+
+## 功能
+
+| 页面 | 内容 |
+| --- | --- |
+| **概览** | 引擎与模型两栏（版本、pid、端口、运行时长、体积、上下文、KV、加载状态、文件路径）；解码/预填充速度、草稿命中率；显存与内存；热门 `.basalt` 榜单；引擎日志 |
+| **模型管理** | 扫描模型目录里的 `.basalt`、手动导入、设为当前、打开位置、移除；只登记路径，不联网下载 |
+| **运行** | 占用预估（显存/内存/硬盘三档 + 结论，跟着参数实时重算）；全部启动参数（端口、上下文、KV、并发、视觉、专家表读取、投机窗口、专家缓存、显存/内存预留、附加参数、局域网）；启动/停止/重启；API Key；实时控制台。**模型运行中参数锁定，停止后可改** |
+| **对话测试** | 自测用：每条回复附首字延迟、解码/预填充 tok/s、草稿命中率；统计条汇总本次会话；可调温度、最大输出、思考档位 |
+| **监测** | CPU/内存(DDR)/磁盘(SSD)/GPU 实时数据；引擎侧指标；**专家图**——每格一个专家，蓝=显存、灰=内存、琥珀=SSD，亮的是最近 1 秒被用到的 |
+| **设置** | 启动器自检（引擎目录、Python 自动探测、模型目录、显卡/CUDA/端口/自启/局域网/接口连通）、开机自启与自动运行、关闭行为、**外观（白天/夜间/跟随系统）**、**界面语言**、**登录**、榜单来源、局域网 Web 访问 |
+
+## 多语言
+
+界面支持 **简体中文 / 繁體中文 / English / 日本語**，在「设置 → 外观 → 界面语言」切换，立即生效并记住；默认跟随系统语言。
+
+![English](docs/overview-en.png)
+
+![日本語](docs/overview-ja.png)
+
+实现方式：中文是源文案，其它语言是 `web/i18n/<locale>.json` 里的「中文原文 → 译文」字典。页面渲染出的文本节点、`placeholder`/`title`/`aria-label` 会被就地替换；轮询、弹窗、toast 之后的新文本由 `MutationObserver` 继续翻译。字典里还支持两类模板（`{name}` / `${x}` 占位符），用来覆盖后端拼出来的句子（如 `8080 由本启动器启动的引擎占用`）。
+
+## 环境要求
+
+- Windows 10/11（用到了命名互斥体、HKCU 自启、netsh 防火墙、Edge 应用模式窗口）
+- Python 3.10+（跑启动器本身；也可以直接用仓库里不带的独立运行时）
+- Basalt 引擎（`basalt.exe`，从上游取）与一个 `.basalt` 模型包
+- NVIDIA Blackwell 显卡（Basalt 引擎的要求，不是启动器的要求）
+
+## 快速开始
+
+1. 把 Basalt 解压到任意目录，例如 `D:\AI\basalt-v0.7.1-windows-x64`。
+2. 把启动器放进去（或放在旁边）。启动器会依次尝试：`<启动器>\engine`、`<启动器>\basalt*`、`<上级目录>\basalt*` 里的 `bin\basalt.exe`。
+3. 模型 `.basalt` 放在 `<启动器>\models`、`<上级目录>\basalt_model` / `models` / `image` 任一目录，或稍后手动导入。
+4. 启动：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1            # 带控制台
+powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # 只起服务，自己用浏览器开
+```
+
+也可以 `python -m launcher.main`，或双击 `start.bat`。
+
+脚本一览：
+
+| 文件 | 用途 |
+| --- | --- |
+| `start.bat` | 双击启动（无控制台，用 pythonw） |
+| `run.ps1` | 前台启动，带控制台，方便看报错；`-NoWindow` 只起服务 |
+| `allow-firewall.ps1` | 管理员运行一次，放行 8799 端口的入站（局域网访问需要） |
+
+5. 打开「设置 → 启动器自检」确认路径（服务端 Python 会自动探测），「运行」里挑模型、按显存调参数，点「保存并启动」。
+
+首次启动会在 `data\` 下生成设置、日志和运行配置。**`data\` 里有访问码、API Key 与会话信息，已被 `.gitignore` 排除，不要提交。**
+
+## 安全模型
+
+两层，互相独立：
+
+1. **访问码 = 地址里的路径前缀**。局域网地址形如 `http://<主机IP>:8799/<访问码>/`；不带这个前缀，远端一律 404（连重定向都没有）。它用来挡公网端口扫描脚本，**不是密码**。
+2. **单用户登录**。打开 `/<访问码>/` 后要输用户名和密码；本机（`127.0.0.1`）免登录。
+
+细节：
+
+- 密码用 PBKDF2-HMAC-SHA256（20 万轮 + 随机盐）存散列，接口返回里不带散列
+- 会话是 `HttpOnly` + `SameSite=Lax` 的 cookie，`Path` 就是访问码前缀，默认 24 小时，只存在内存里（重启失效）
+- 连续失败达到阈值（默认 5 次）锁定该 IP 30 分钟，两者都能在设置里改；「解除所有锁定」一键清空
+- 没设密码时，外部访问一律拒绝
+
+![设置 · 登录](docs/settings-login.png)
+
+## 界面
+
+![运行](docs/run.png)
+
+![监测](docs/monitor.png)
+
+![模型管理](docs/models.png)
+
+![设置 · 自检](docs/settings-check.png)
+
+深色与窄屏：
+
+![夜间](docs/overview-dark.png)
+
+![窄屏](docs/responsive.png)
+
+## 参数速查
+
+| 参数 | 说明 |
+| --- | --- |
+| `--expert-cache` | 专家缓存：`auto` 或个数 |
+| `--vram-reserve-mib` | 显存预留，Windows 上 ≥256 |
+| `--ram-reserve-mib` | 内存预留 |
+| `--kv` | KV 精度：`int8`（推荐）/ `fp16` / `nvfp4` / `q4_0` |
+| `--max-running` | 并发槽位 |
+| `--ple-io` | 专家表读取：`direct`（走 SSD）/ `ram`（锁进内存） |
+| `--spec` | 投机窗口（MTP / DFlash2 草稿长度） |
+| `--gpu-mode` | 多卡：`peer` / `split` / `tensor` / `pool` |
+
+启动器把上面这些写进 `data\runs\<模型>.config.json`，再 `basalt.exe serve --config …`。
+
+## 项目结构
+
+```
+app.py                 入口（按路径执行也能找到包）
+launcher/
+  main.py              服务 + 窗口 + 单实例 + 心跳看门狗
+  api.py               HTTP 路由、静态页面、登录闸门
+  auth.py              密码散列、会话、失败锁定
+  engine.py            引擎进程、配置生成、日志、状态
+  models.py            .basalt 扫描与校验
+  planner.py           占用预估（显存/内存/硬盘）
+  telemetry.py         CPU/内存/磁盘/GPU/引擎指标
+  probe.py             启动器自检
+  settings.py          设置与路径
+  hub.py               热门模型榜单（HuggingFace / ModelScope）
+  net.py               局域网地址与防火墙
+  pyenv.py             找可用的 Python
+web/
+  index.html app.js style.css   主界面
+  login.html login.js           登录页
+  i18n.js                       多语言运行时
+  i18n/{en,ja,zh-TW}.json       词典
+  logo.svg icon.ico …           图标
+tools/
+  regression.py        接口/权限/引擎回归测试
+  extract_i18n.py      从源码抽文案，生成待翻译清单
+  make_icon.py         重新生成图标
+docs/                  截图
+```
+
+## 开发
+
+**改文案 / 加语言**：中文直接写进 `index.html`、`app.js`、后端消息里；跑
+
+```powershell
+python tools/extract_i18n.py      # 生成 tools/i18n-source.json（新增的句子）
+```
+
+再补到 `web/i18n/*.json`（键就是中文原文）。想加一门语言：复制 `en.json`、翻译、在 `web/i18n.js` 的 `LOCALES` 与设置页下拉里加上即可。
+
+**回归测试**：
+
+```powershell
+python tools/regression.py        # 需要启动器在跑、引擎可用
+```
+
+覆盖 45 项：接口可用性、设置保存、四种语言、引擎启停、对话统计、局域网 404/401/登录/退出、失败锁定与解除。
+
+**图标**：`python tools/make_icon.py`。
+
+## 数据与隐私
+
+- 仓库不含任何模型、运行时、日志或密钥
+- `data\`（设置、日志、运行配置、Edge 配置）在本机生成，已被忽略
+- 截图里的访问码与 API Key 是演示值，已在发布前作废
+- 启动器只在 `127.0.0.1` 上起服务；只有你在设置里显式开启「局域网访问」才会监听 `0.0.0.0`
+
+## 许可证
+
+[MIT](LICENSE)。Basalt 引擎、模型与图标中的柱阵几何分别归各自作者所有。

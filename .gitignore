@@ -1,0 +1,30 @@
+﻿# ---- 运行时数据（含 API Key、访问码、密码散列、会话）----
+data/
+runtime/
+logs/
+*.log
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ---- 本机/私人物件 ----
+tools/legacy/
+*.lnk
+*.basalt
+image/
+basalt_model/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 临时 ----
+_*.png
+*.tmp

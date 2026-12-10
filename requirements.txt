@@ -1,0 +1,3 @@
+﻿# Basalt 启动器本身只用 Python 标准库（3.10+）。
+# 引擎（basalt.exe serve）需要它自己的依赖，不在本文件范围内：
+#   numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
