@@ -248,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
         self._redirect(self._url("/login") + "?next=" + urllib.parse.quote(self._url(path)))
         return True
 
-    def _prefix(self) -> str:
+    def _code_prefix(self) -> str:
         current = cfg.load()
         code = (current.get("web_token") or "").strip()
         if not code or not current.get("web_lan"):
@@ -257,7 +257,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _resolve_path(self, raw: str) -> tuple[str | None, str]:
         """把 /<code>/xxx 剥成 /xxx；远端拿不到正确前缀就返回 (None, "")。"""
-        prefix = self._prefix()
+        prefix = self._code_prefix()
         if not prefix:
             return raw, ""
         if raw == prefix or raw.startswith(prefix + "/"):
@@ -269,9 +269,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _url(self, rest: str) -> str:
         rest = rest if rest.startswith("/") else "/" + rest
-        if self._prefix:
-            return self._prefix + rest
-        return rest
+        prefix = getattr(self, "_prefix", "") or ""
+        return prefix + rest if prefix else rest
 
     def _cookies(self) -> dict:
         raw = self.headers.get("Cookie") or ""

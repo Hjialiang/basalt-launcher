@@ -161,6 +161,21 @@ def main():
         check("正确口令登录（未提供 BASALT_PASS，跳过）", True, f"{st}")
         req(LOCAL + "/api/auth/unlock", op, "POST", {})
 
+    # ---- keep-alive：同一条连接连发 5 次 ----
+    try:
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", 8799, timeout=15)
+        codes = []
+        for _ in range(5):
+            conn.request("GET", "/api/state")
+            resp = conn.getresponse()
+            resp.read()
+            codes.append(resp.status)
+        conn.close()
+        check("keep-alive 同一连接连发 5 次", codes == [200] * 5, f"{codes}")
+    except Exception as exc:      # noqa: BLE001
+        check("keep-alive 同一连接连发 5 次", False, str(exc)[:80])
+
     failed = [r for r in results if not r[0]]
     print(f"\n== {len(results) - len(failed)}/{len(results)} 通过 ==")
     if failed:
