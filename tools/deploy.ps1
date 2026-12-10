@@ -43,12 +43,12 @@ if ($Exe) {
     }
     Copy-Item -LiteralPath $built -Destination (Join-Path $workspace 'BasaltLauncher.exe') -Force
     Write-Host '  exe  BasaltLauncher.exe'
-    foreach ($f in @('README.md', 'LICENSE', 'requirements.txt', 'allow-firewall.ps1')) {
+    foreach ($f in @('README.md', 'README.en.md', 'LICENSE', 'requirements.txt', 'allow-firewall.ps1')) {
         $src = Join-Path $repo $f
         if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $workspace $f) -Force }
     }
     # 发布形态不保留源码与开发脚本
-    foreach ($stale in @('app.py', 'launcher', 'web', 'run.ps1', 'docs', 'tools', 'README.en.md', '.gitignore')) {
+    foreach ($stale in @('app.py', 'launcher', 'web', 'run.ps1', 'docs', 'tools', '.gitignore')) {
         $path = Join-Path $workspace $stale
         if (Test-Path -LiteralPath $path) {
             Remove-Item -LiteralPath $path -Recurse -Force
@@ -77,7 +77,7 @@ foreach ($file in @('app.py', 'requirements.txt', 'README.md', 'LICENSE',
     Write-Host "  file $file"
 }
 
-foreach ($stale in @('docs', 'tools', 'README.en.md', '.gitignore')) {
+foreach ($stale in @('docs', 'tools', '.gitignore')) {
     $path = Join-Path $workspace $stale
     if (Test-Path -LiteralPath $path) {
         Remove-Item -LiteralPath $path -Recurse -Force

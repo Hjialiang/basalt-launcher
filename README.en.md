@@ -1,5 +1,7 @@
 # Basalt Launcher
 
+[English](README.en.md) · [简体中文](README.md)
+
 A local GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when you want to.
 
 It ships no chat product — point your own agent or client at `http://127.0.0.1:8080/v1` instead.

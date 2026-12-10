@@ -1,5 +1,7 @@
 # Basalt 启动器
 
+[简体中文](README.md) · [English](README.en.md)
+
 给 [Basalt](https://github.com/jesdga95/basalt) 推理引擎做的本地图形启动器：管模型、配启动参数、看硬件与引擎指标、开局域网访问。**不含对话产品功能**——对话交给你的 Agent / 客户端，用这里给出的 `http://127.0.0.1:8080/v1` 接入。
 
 界面用 Python 标准库起一个本地 HTTP 服务，再用 Edge 的应用模式窗口打开（独立用户目录，不污染浏览记录）。不依赖任何第三方 Python 包。
@@ -136,7 +138,7 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Exe
 ```
 BasaltLauncher.exe     单文件，双击即可运行
 data\                 设置、日志、运行配置、Edge 配置（首次运行自动生成）
-README.md  LICENSE  requirements.txt  allow-firewall.ps1  start.bat
+README.md  README.en.md  LICENSE  requirements.txt  allow-firewall.ps1  start.bat
 ```
 
 几点说明：
