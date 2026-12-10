@@ -17,7 +17,7 @@ try {
     if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
         throw 'python not found on PATH'
     }
-    $args = @(
+    $pyArgs = @(
         '-m', 'PyInstaller',
         '--noconfirm', '--clean', '--onefile',
         '--name', 'BasaltLauncher',
@@ -29,10 +29,10 @@ try {
         '--exclude-module', 'pydoc',
         'app.py'
     )
-    if (-not $Console) { $args = $args[0..4] + @('--windowed') + $args[5..($args.Count - 1)] }
+    if (-not $Console) { $pyArgs = $pyArgs[0..4] + @('--windowed') + $pyArgs[5..($pyArgs.Count - 1)] }
 
-    Write-Host "building: python $($args -join ' ')"
-    & python @args
+    Write-Host "building: python $($pyArgs -join ' ')"
+    & python @pyArgs
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
 
     $exe = Join-Path $repo 'dist\BasaltLauncher.exe'
