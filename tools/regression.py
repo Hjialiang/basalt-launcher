@@ -1,4 +1,5 @@
 """Basalt 启动器回归测试：接口 + 权限 + 引擎启停 + 对话 + 多语言。"""
+import http.client
 import http.cookiejar
 import json
 import sys
@@ -163,7 +164,6 @@ def main():
 
     # ---- keep-alive：同一条连接连发 5 次 ----
     try:
-        import http.client
         conn = http.client.HTTPConnection("127.0.0.1", 8799, timeout=15)
         codes = []
         for _ in range(5):
