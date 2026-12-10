@@ -93,6 +93,40 @@ Notes:
 - The **engine still needs Python** with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`, because `basalt.exe serve` is a separate process. Settings → self-check → **Engine deps · Python** lists what is missing and how to install it
 - The exe is unsigned, so SmartScreen may show "unknown publisher" on first run
 
+## Verifying downloads (the app is not code-signed)
+
+Releases are **unsigned**, self-contained single-file exes. SmartScreen shows "unknown publisher" for any new file with no download reputation — choose "Run anyway"; it is not an error caused by the missing signature.
+
+To check that a download is intact and built from this repository:
+
+**1. Compare SHA256**
+
+```powershell
+Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
+```
+
+It must match the `SHA256SUMS.txt` attached to the release.
+
+**2. Verify build provenance**
+
+```bash
+gh attestation verify BasaltLauncher.exe --repo Hjialiang/basalt-launcher
+```
+
+**3. Build it yourself** (strongest)
+
+```powershell
+python -m pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
+```
+
+Releases are produced by `.github/workflows/release.yml`: pushing a `v*` tag builds on a clean Windows runner, writes `SHA256SUMS.txt`, attaches a build-provenance attestation and publishes the release. Local builds never enter the repo (`dist/` is ignored).
+
+> The maintainer can additionally sign `SHA256SUMS.txt` with GPG or minisign (the checksum script prints the exact command) and publish the public key in this README, so that the hash itself cannot be swapped. Not done yet.
+>
+> To publish on winget: `packaging/winget/Hjialiang.BasaltLauncher.yaml` is the manifest template — fill in version, URL and SHA256, then submit to `microsoft/winget-pkgs`.
+
 ## Repository vs workspace
 
 Source and the running copy live in separate folders:

@@ -1,0 +1,37 @@
+# winget 清单（singleton 安装包）。
+#
+# 用法：
+#   1. 先发一个 Release（tag 形如 v0.1.0），拿到 exe 的下载地址
+#   2. 填下面三个占位符：
+#        __VERSION__      0.1.0
+#        __URL__          https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe
+#        __SHA256__       发布目录里 SHA256SUMS.txt 里那一行
+#   3. 本地校验：winget validate --manifest <这个文件>
+#   4. 提交到 https://github.com/microsoft/winget-pkgs（fork + PR）
+ManifestVersion: 1.10.0
+PackageIdentifier: Hjialiang.BasaltLauncher
+PackageVersion: __VERSION__
+PackageLocale: zh-CN
+Publisher: Hjialiang
+PublisherUrl: https://github.com/Hjialiang
+PublisherSupportUrl: https://github.com/Hjialiang/basalt-launcher/issues
+PackageName: Basalt Launcher
+PackageUrl: https://github.com/Hjialiang/basalt-launcher
+License: Apache-2.0
+LicenseUrl: https://github.com/Hjialiang/basalt-launcher/blob/main/LICENSE
+ShortDescription: Basalt 推理引擎的本地图形启动器
+Description: 管理 .basalt 模型、配置启动参数、查看硬件与引擎指标，支持局域网访问与单用户登录。
+Moniker: basalt-launcher
+Tags:
+  - basalt
+  - llm
+  - launcher
+  - inference
+Installers:
+  - Architecture: x64
+    InstallerType: portable
+    InstallerUrl: __URL__
+    InstallerSha256: __SHA256__
+    Commands:
+      - BasaltLauncher
+ManifestType: singleton

@@ -141,6 +141,40 @@ README.md  LICENSE  requirements.txt  allow-firewall.ps1  start.bat
 - **引擎仍需 Python**：`basalt.exe serve` 是独立进程，需要带 `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil` 的 Python。这不是启动器能替它解决的，「设置 → 启动器自检 → **引擎依赖 · Python**」会直接列出缺哪些包和补装命令
 - exe 未签名，首次运行 Windows SmartScreen 可能提示“未知发布者”，选“仍要运行”即可
 
+## 发布校验（本程序未做代码签名）
+
+发行版是**未签名**的自包含单文件 exe。Windows SmartScreen 对没有下载声誉的新程序会提示「未知发布者」，选「仍要运行」即可；这不是签名缺失导致的错误，而是新包的正常表现。
+
+想确认下载的文件完整、且确实来自本仓库的构建，可以这样校验：
+
+**1. 对比 SHA256**
+
+```powershell
+Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
+```
+
+与 Release 附件里的 `SHA256SUMS.txt` 对照，两者必须一致。
+
+**2. 验证构建来源（GitHub 构建溯源）**
+
+```bash
+gh attestation verify BasaltLauncher.exe --repo Hjialiang/basalt-launcher
+```
+
+**3. 自己从源码构建**（最彻底）
+
+```powershell
+python -m pip install pyinstaller
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
+```
+
+发布流程在 `.github/workflows/release.yml`：打 `v*` tag 后由 GitHub Actions 在干净的 Windows 运行器上构建、生成 `SHA256SUMS.txt`、写入构建溯源证明、上传到 Release。本地构建的产物不会进仓库（`dist/` 已忽略）。
+
+> 维护者可以再给 `SHA256SUMS.txt` 做一次 GPG / minisign 签名（`tools/checksums.ps1` 会提示命令），公钥写进 README，用户据此验证「哈希本身」也没被替换。目前尚未做这一步。
+>
+> 想上架 winget：`packaging/winget/Hjialiang.BasaltLauncher.yaml` 是清单模板，填好版本、下载地址与 SHA256 后提交到 `microsoft/winget-pkgs`。
+
 ## 仓库与工作区
 
 源码和运行环境分开放，互不干扰：
@@ -185,7 +219,14 @@ web/
   i18n.js                       多语言运行时
   i18n/{en,ja,zh-TW}.json       词典
   logo.svg icon.ico …           图标
+.github/workflows/
+  release.yml          打 tag 自动构建 + 校验和 + 构建溯源 + 发 Release
+packaging/winget/
+  Hjialiang.BasaltLauncher.yaml   winget 清单模板
 tools/
+  build.ps1            打包单文件 exe（PyInstaller）
+  checksums.ps1        生成 SHA256SUMS.txt
+  deploy.ps1           同步到工作区（-Exe 发布形态）
   regression.py        接口/权限/引擎回归测试
   extract_i18n.py      从源码抽文案，生成待翻译清单
   make_icon.py         重新生成图标

@@ -1,0 +1,72 @@
+name: release
+
+# 打 tag（v1.2.3）时自动构建单文件 exe、生成 SHA256SUMS、附加构建溯源证明，并发布到 Release。
+# 也可以手动触发：Actions -> release -> Run workflow（只产出 artifact，不建 Release）。
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write        # 创建 Release、上传附件
+  id-token: write        # 构建溯源需要 OIDC token
+  attestations: write    # 写 attestation
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyInstaller
+        run: python -m pip install --disable-pip-version-check pyinstaller
+
+      - name: Build single-file exe
+        shell: pwsh
+        run: ./tools/build.ps1
+
+      - name: Checksums
+        shell: pwsh
+        run: ./tools/checksums.ps1
+
+      - name: Build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/BasaltLauncher.exe
+
+      - name: Upload artifact (manual runs)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BasaltLauncher
+          path: |
+            dist/BasaltLauncher.exe
+            dist/SHA256SUMS.txt
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/BasaltLauncher.exe
+            dist/SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            未签名的自包含单文件（内置 Python 运行时）。
+
+            校验下载：
+            ```powershell
+            Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
+            ```
+            与附件里的 `SHA256SUMS.txt` 对比。
+
+            验证构建来源：
+            ```bash
+            gh attestation verify BasaltLauncher.exe --repo ${{ github.repository }}
+            ```
