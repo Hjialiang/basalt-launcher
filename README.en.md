@@ -140,7 +140,7 @@ Source and the running copy live in separate folders:
 | Path | Role | Contents |
 | --- | --- | --- |
 | `C:\AI-Models\git\basalt-launcher` | **repo** (git) | sources, docs, screenshots, dev tools; commit here only |
-| `C:\AI-Models\basalt-launcher` | **workspace** (deploy + run) | copy of the launcher sources + `data\` (settings, logs, run configs, Edge profile) + shortcuts; no `.git` |
+| `C:\AI-Models\basalt-launcher` | **workspace** (deploy + run) | `BasaltLauncher.exe` or a copy of the sources + `data\` (settings, logs, run configs, Edge profile) + README in both languages + shortcuts; no `.git` |
 
 Deploy after changing code:
 

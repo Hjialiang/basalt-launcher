@@ -188,7 +188,7 @@ powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
 | 位置 | 角色 | 内容 |
 | --- | --- | --- |
 | `C:\AI-Models\git\basalt-launcher` | **代码仓库**（git） | 源码、文档、截图、开发工具；只在这里提交 |
-| `C:\AI-Models\basalt-launcher` | **工作区**（部署 + 运行） | 启动器源码副本 + `data\`（设置/日志/运行配置/Edge 配置）+ 快捷方式；没有 `.git` |
+| `C:\AI-Models\basalt-launcher` | **工作区**（部署 + 运行） | `BasaltLauncher.exe` 或源码副本 + `data\`（设置/日志/运行配置/Edge 配置）+ 中英 README + 快捷方式；没有 `.git` |
 
 改完代码后同步到工作区：
 
