@@ -3,14 +3,14 @@
 # 用法：
 #   1. 先发一个 Release（tag 形如 v0.1.0），拿到 exe 的下载地址
 #   2. 填下面三个占位符：
-#        __VERSION__      0.1.0
-#        __URL__          https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe
-#        __SHA256__       发布目录里 SHA256SUMS.txt 里那一行
+#        0.1.0      0.1.0
+#        https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe          https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe
+#        494c1ed4b5d7a32c20d517f7b5b49c06a031573e13eb4b49012c3ecc59cb043d       发布目录里 SHA256SUMS.txt 里那一行
 #   3. 本地校验：winget validate --manifest <这个文件>
 #   4. 提交到 https://github.com/microsoft/winget-pkgs（fork + PR）
 ManifestVersion: 1.10.0
 PackageIdentifier: Hjialiang.BasaltLauncher
-PackageVersion: __VERSION__
+PackageVersion: 0.1.0
 PackageLocale: zh-CN
 Publisher: Hjialiang
 PublisherUrl: https://github.com/Hjialiang
@@ -30,8 +30,8 @@ Tags:
 Installers:
   - Architecture: x64
     InstallerType: portable
-    InstallerUrl: __URL__
-    InstallerSha256: __SHA256__
+    InstallerUrl: https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe
+    InstallerSha256: 494c1ed4b5d7a32c20d517f7b5b49c06a031573e13eb4b49012c3ecc59cb043d
     Commands:
       - BasaltLauncher
 ManifestType: singleton
