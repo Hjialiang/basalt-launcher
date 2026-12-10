@@ -507,3 +507,19 @@ input::placeholder{color:var(--muted-2)}
 
 /* 语言包就绪前先别闪一下中文原文 */
 html[data-i18n-pending] body{visibility:hidden}
+
+/* 侧栏底部：语言 / 配色 快捷配置 */
+.side-quick{display:flex;flex-direction:column;gap:4px;padding:10px 4px 6px;margin-top:auto;border-top:1px solid var(--line-soft)}
+.side-pick{display:flex;align-items:center;gap:8px;padding:2px 6px;border-radius:8px;color:var(--muted);cursor:pointer}
+.side-pick:hover{background:var(--hover)}
+.side-pick::after{content:"\25BE";font-size:9px;line-height:1;color:var(--muted-2);pointer-events:none}
+.side-pick svg{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.side-pick select{
+  flex:1;min-width:0;background:transparent;border:1px solid transparent;border-radius:7px;
+  color:var(--text-2);font:inherit;font-size:11.5px;padding:4px 4px;cursor:pointer;
+  appearance:none;-webkit-appearance:none;text-overflow:ellipsis;
+}
+.side-pick select:hover{border-color:var(--line)}
+.side-pick select:focus{outline:none;border-color:var(--accent-line);background:var(--card)}
+.side-pick option{background:var(--card);color:var(--text)}
+@media (max-width: 860px){ .side-quick{display:none} }

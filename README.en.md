@@ -23,6 +23,10 @@ Simplified Chinese (source), Traditional Chinese, English and Japanese. Switch u
 
 ![日本語](docs/overview-ja.png)
 
+Both can also be switched from the compact pickers at the bottom of the sidebar:
+
+![Sidebar quick settings](docs/sidebar-quick.png)
+
 Mechanically: Chinese is the source copy and the other locales are `"Chinese source" → "translation"` dictionaries in `web/i18n/<locale>.json`. Text nodes and `placeholder`/`title`/`aria-label` are rewritten in place, and a `MutationObserver` keeps translating anything rendered later (polling, toasts, dialogs). `{name}` / `${x}` templates cover sentences assembled by the backend.
 
 ## Requirements

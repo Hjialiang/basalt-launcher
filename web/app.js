@@ -146,14 +146,35 @@
     const dark = mode === "dark" || (mode === "auto" && THEME_MQ.matches);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     try { localStorage.setItem("basalt.theme", mode); } catch (e) {}
-    $$("[data-theme-opt]").forEach((btn) => {
-      btn.classList.toggle("on", btn.dataset.themeOpt === mode);
-    });
+    renderThemePicker();
     const label = $("#st-theme-state");
     if (label) {
       const now = dark ? "夜间" : "白天";
       label.textContent = mode === "auto" ? `跟随系统 · 当前${now}` : now;
     }
+  }
+
+  /** 侧栏快捷配置与当前设置保持一致 */
+  function syncQuickControls() {
+    const s = store.settings || {};
+    const qTheme = $("#q-theme");
+    if (qTheme) {
+      const v = s.theme || "auto";
+      if (qTheme.value !== v) qTheme.value = v;
+    }
+    const qLocale = $("#q-locale");
+    if (qLocale) {
+      const v = s.locale || "auto";
+      if (qLocale.value !== v) qLocale.value = v;
+    }
+  }
+
+  /** 设置页里的外观按钮高亮 */
+  function renderThemePicker() {
+    const mode = themeMode();
+    $$("[data-theme-opt]").forEach((btn) => {
+      btn.classList.toggle("on", btn.dataset.themeOpt === mode);
+    });
   }
 
   async function setTheme(mode) {
@@ -196,6 +217,7 @@
       store.phaseSince = Date.now();
     }
     applyTheme();
+    syncQuickControls();
     if (window.I18N) {
       // 只在「设置里的语言」发生变化时同步，避免每次轮询把用户刚切的语言顶回去
       const setting = (store.settings || {}).locale || "auto";
@@ -1565,6 +1587,31 @@
         if (window.I18N) await window.I18N.setLocale(window.I18N.resolve(value));
         const res = await api("/api/settings", { settings: { locale: value } });
         if (res && res.ok) store.settings = res.settings;
+        syncQuickControls();
+        toast("界面语言已切换");
+      });
+    }
+
+    // 侧栏快捷配置：语言 / 配色
+    const qTheme = $("#q-theme");
+    if (qTheme) {
+      qTheme.addEventListener("change", async () => {
+        const mode = qTheme.value;
+        const res = await api("/api/settings", { settings: { theme: mode } });
+        if (!res.ok) { toast(res.error || "保存失败", true); syncQuickControls(); return; }
+        store.settings = res.settings;
+        applyTheme();
+        renderThemePicker();
+      });
+    }
+    const qLocale = $("#q-locale");
+    if (qLocale) {
+      qLocale.addEventListener("change", async () => {
+        const value = qLocale.value;
+        if (window.I18N) await window.I18N.setLocale(window.I18N.resolve(value));
+        const res = await api("/api/settings", { settings: { locale: value } });
+        if (res && res.ok) store.settings = res.settings;
+        syncQuickControls();
         toast("界面语言已切换");
       });
     }

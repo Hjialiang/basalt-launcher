@@ -25,6 +25,10 @@
 
 ![日本語](docs/overview-ja.png)
 
+侧栏底部还有一对快捷开关，不用进设置页就能切：
+
+![侧栏快捷配置](docs/sidebar-quick.png)
+
 实现方式：中文是源文案，其它语言是 `web/i18n/<locale>.json` 里的「中文原文 → 译文」字典。页面渲染出的文本节点、`placeholder`/`title`/`aria-label` 会被就地替换；轮询、弹窗、toast 之后的新文本由 `MutationObserver` 继续翻译。字典里还支持两类模板（`{name}` / `${x}` 占位符），用来覆盖后端拼出来的句子（如 `8080 由本启动器启动的引擎占用`）。
 
 ## 环境要求
