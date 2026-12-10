@@ -111,6 +111,27 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # 只起服务，�
 
 启动器把上面这些写进 `data\runs\<模型>.config.json`，再 `basalt.exe serve --config …`。
 
+## 仓库与工作区
+
+源码和运行环境分开放，互不干扰：
+
+| 位置 | 角色 | 内容 |
+| --- | --- | --- |
+| `C:\AI-Models\git\basalt-launcher` | **代码仓库**（git） | 源码、文档、截图、开发工具；只在这里提交 |
+| `C:\AI-Models\basalt-launcher` | **工作区**（部署 + 运行） | 启动器源码副本 + `data\`（设置/日志/运行配置/Edge 配置）+ 快捷方式；没有 `.git` |
+
+改完代码后同步到工作区：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1
+# 或指定别的目标
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Target D:\Basalt\launcher
+```
+
+脚本只覆盖源码文件（`app.py`、`launcher/`、`web/`、脚本与文档），**不动 `data\` 和 `*.lnk`**；如果工作区还残留 `docs/`、`tools/` 之类的仓库专用内容，会顺手删掉。目标是 git 仓库时脚本会直接拒绝。
+
+日常用法：在仓库里改 → 提交 → `deploy.ps1` → 重启工作区里的启动器验证。
+
 ## 项目结构
 
 ```

@@ -71,6 +71,25 @@ Two independent gates:
 
 Also: passwords are stored as PBKDF2-HMAC-SHA256 (200k rounds, random salt) and never returned; sessions are `HttpOnly`, `SameSite=Lax` cookies scoped to the code prefix, kept in memory only; repeated failures lock the client IP (5 tries / 30 minutes by default, both configurable, with a one-click unlock); remote access is refused until a password is set.
 
+## Repository vs workspace
+
+Source and the running copy live in separate folders:
+
+| Path | Role | Contents |
+| --- | --- | --- |
+| `C:\AI-Models\git\basalt-launcher` | **repo** (git) | sources, docs, screenshots, dev tools; commit here only |
+| `C:\AI-Models\basalt-launcher` | **workspace** (deploy + run) | copy of the launcher sources + `data\` (settings, logs, run configs, Edge profile) + shortcuts; no `.git` |
+
+Deploy after changing code:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1
+# or another target
+powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Target D:\Basalt\launcher
+```
+
+It copies source files only (`app.py`, `launcher/`, `web/`, scripts and docs) and never touches `data\` or `*.lnk`. Repo-only folders such as `docs/` or `tools/` are removed from the workspace if present, and the script refuses to deploy into a git repository.
+
 ## Project layout
 
 ```
