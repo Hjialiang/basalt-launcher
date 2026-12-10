@@ -166,4 +166,4 @@ python tools/regression.py        # 需要启动器在跑、引擎可用
 
 ## 许可证
 
-[MIT](LICENSE)。Basalt 引擎、模型与图标中的柱阵几何分别归各自作者所有。
+[Apache-2.0](LICENSE)。Basalt 引擎、模型与图标中的柱阵几何分别归各自作者所有。

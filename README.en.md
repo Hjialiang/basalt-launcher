@@ -88,4 +88,4 @@ No models, runtimes, logs or secrets are committed. Screenshots use a demo acces
 
 ## License
 
-[MIT](LICENSE). The Basalt engine, model packs, and the column geometry of the logo belong to their respective authors.
+[Apache-2.0](LICENSE). The Basalt engine, model packs, and the column geometry of the logo belong to their respective authors.
