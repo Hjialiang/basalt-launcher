@@ -75,7 +75,7 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monos
 .nav-item:hover{background:var(--hover)}
 .nav-item.active{background:var(--active);font-weight:600;color:var(--text)}
 .nav-item.active svg{opacity:1;stroke:var(--accent)}
-.side-foot{margin-top:auto;padding:12px 6px 0;border-top:1px solid var(--line-soft)}
+.side-foot{margin-top:0;padding:6px 6px 0;border-top:0}
 .side-status{display:flex;gap:9px;align-items:flex-start;padding:8px 4px}
 .side-status-main{font-size:12px;font-weight:600}
 .side-status-sub{font-size:11px;color:var(--muted)}
@@ -509,7 +509,7 @@ input::placeholder{color:var(--muted-2)}
 html[data-i18n-pending] body{visibility:hidden}
 
 /* 侧栏底部：语言 / 配色 快捷配置 */
-.side-quick{display:flex;flex-direction:column;gap:4px;padding:10px 4px 6px;margin-top:auto;border-top:1px solid var(--line-soft)}
+.side-quick{display:flex;flex-direction:column;gap:4px;padding:12px 4px 8px;margin-top:auto;border-top:1px solid var(--line-soft)}
 .side-pick{display:flex;align-items:center;gap:8px;padding:2px 6px;border-radius:8px;color:var(--muted);cursor:pointer}
 .side-pick:hover{background:var(--hover)}
 .side-pick::after{content:"\25BE";font-size:9px;line-height:1;color:var(--muted-2);pointer-events:none}
