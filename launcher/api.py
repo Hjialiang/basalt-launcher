@@ -249,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
         if token and expected and same_secret(token, expected):
             # 老链接：验过就给会话，并把地址栏里的 token 抹掉
             hours = float(current.get("session_hours") or 24)
-            self._redirect(path, login.new_session(hours), hours)
+            self._redirect(self._url(path), login.new_session(hours), hours)
             return True
 
         self._redirect(self._url("/login") + "?next=" + urllib.parse.quote(self._url(path)))
@@ -364,6 +364,13 @@ class Handler(BaseHTTPRequestHandler):
                     and cfg.load().get("web_lan") and login.session_valid(self._session_token()):
                 self._redirect(self._url("/"))
                 return
+            # 登录页带着过期的 next（旧访问码/旧页面）时，登录后会跳到 404；
+            # 这里直接把它丢掉，重定向到干净的登录页。
+            if path in ("/login", "/login.html") and self._remote() and self._prefix:
+                nxt = (query.get("next") or [""])[0]
+                if nxt and not (nxt == self._prefix or nxt.startswith(self._prefix + "/")):
+                    self._redirect(self._url("/login"))
+                    return
             if self._gate_page(path, query):
                 return
 

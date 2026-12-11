@@ -149,6 +149,26 @@ def main():
     st, body = req(f"{LAN}/{CODE}/login", lan)
     check("远端登录页 200", st == 200)
 
+    # 老链接 / 过期 next：不能把用户带到 404
+    if LAN_HOST and CODE:
+        conn = http.client.HTTPConnection(LAN_HOST, int(LAN_PORT), timeout=15)
+        conn.request("GET", f"/{CODE}/login?next=/stale-code/")
+        resp = conn.getresponse()
+        loc = resp.getheader("Location") or ""
+        resp.read()
+        conn.close()
+        check("过期 next 被丢弃", resp.status == 302 and loc == f"/{CODE}/login",
+              f"{resp.status} {loc}")
+
+        conn = http.client.HTTPConnection(LAN_HOST, int(LAN_PORT), timeout=15)
+        conn.request("GET", f"/{CODE}/?token={CODE}")
+        resp = conn.getresponse()
+        loc = resp.getheader("Location") or ""
+        resp.read()
+        conn.close()
+        check("老 token 链接重定向带访问码前缀", resp.status == 302 and loc.startswith(f"/{CODE}"),
+              f"{resp.status} {loc}")
+
     # 错误口令 → 失败计数 → 解除锁定
     for _ in range(2):
         req(f"{LAN}/{CODE}/api/login", lan, "POST", {"username": "admin", "password": "wrong-pass"})
