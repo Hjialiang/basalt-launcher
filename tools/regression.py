@@ -123,6 +123,12 @@ def main():
     check("运行中自检：显存 + 内存不报失败", mem.get("status") == "ok",
           f"{mem.get('status')} · {str(mem.get('detail', ''))[:60]}")
 
+    # 运行页的占用预估同理：不能把引擎自己占的显存算成「其它程序」
+    status, plan = req(LOCAL + "/api/plan?model=" + urllib.parse.quote(model), op)
+    verdict = ((plan or {}).get("plan") or {}).get("verdict") or {}
+    check("运行中预估：不误报显存不足", verdict.get("level") != "fail",
+          f"{verdict.get('level')} · {verdict.get('title')}")
+
     # ---- 对话 & 测试请求 ----
     status, chat = req(LOCAL + "/api/chat", op, "POST",
                        {"messages": [{"role": "user", "content": "回答一个字：好"}], "max_tokens": 16,

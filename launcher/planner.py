@@ -90,6 +90,46 @@ def _run(args: list[str], timeout: float = 10.0) -> tuple[int, str]:
         return 1, ""
 
 
+def _same_path(a: str, b: str) -> bool:
+    """两个模型路径是否指向同一个文件。"""
+    if not a or not b:
+        return False
+    from pathlib import Path
+
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return a.strip().lower() == b.strip().lower()
+
+
+def _engine_state(settings: dict) -> tuple[bool, str]:
+    """引擎是否在运行（含外部启动的实例），以及它加载的模型路径。"""
+    try:
+        from . import engine as eng
+
+        state = eng.manager.status(settings)
+    except Exception:      # noqa: BLE001
+        return False, ""
+    running = bool(
+        state.get("running")
+        or state.get("external")
+        or state.get("phase") in ("starting", "ready", "loaded", "external")
+    )
+    return running, state.get("model_path") or ""
+
+
+def other_vram_mib(used_mib: int, engine_mib: int, same_model: bool) -> int:
+    """「其它程序」占的显存。
+
+    引擎自己占的那部分不能算进去：正在跑的就是这个模型时，这部分显存迟早
+    会被它自己用掉（重启后也一样），否则会得出「显存连固定权重都放不下」的
+    假警报。桌面/浏览器总会占一点，给 700 MiB 的下限。
+    """
+    if same_model and engine_mib <= 0:
+        return 700
+    return max(used_mib - engine_mib, 700)
+
+
 def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict:
     info = packinfo.load(model_path)
     if not info.get("ok"):
@@ -115,8 +155,10 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     kv_total = packinfo.kv_gib(arch, ctx, kv_type)
 
     vram_total_mib, vram_used_mib, engine_used_mib = _vram_by_process()
-    # 引擎自报的数字常常就是整卡占用，减完可能为 0；桌面/浏览器总会占一点，给个下限
-    vram_other_mib = max(vram_used_mib - engine_used_mib, 700)
+    running, running_model = _engine_state(settings)
+    same_model = running and (not running_model or _same_path(running_model, model_path))
+    # 引擎自己占的显存不算「其它程序」；引擎自报的数字常常就是整卡占用，减完可能为 0
+    vram_other_mib = other_vram_mib(vram_used_mib, engine_used_mib, same_model)
     # 引擎还要给 CUDA 图 / scratch / 头留地方，实测约 1.5 GiB
     graph_mib = 1536
     vram_total = vram_total_mib / 1024
@@ -156,6 +198,8 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
 
     tips = []
     level = "ok"
+    if same_model:
+        tips.append("这个模型正在运行，上面的数字是按当前参数重新加载后的估算")
     leftover = _leftover_engines()
     tracked = False
     try:
@@ -169,7 +213,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
                     "（多半是上次强退留下的），先到「运行」页停止或重启启动器")
     if experts_gpu == 0 and fixed_gib + kv_total > vram_free_budget:
         level = "fail"
-        title = "显存连固定权重都放不下"
+        title = "重启后显存放不下固定权重" if same_model else "显存连固定权重都放不下"
         message = f"需要 {fixed_gib + kv_total:.1f} GiB（权重 {fixed_gib:.1f} + KV {kv_total:.1f}），可用只有 {vram_free_budget:.1f} GiB"
         tips.append("降低上下文或把 KV 精度换成 int8/nvfp4")
         tips.append("关掉占用显存的程序（浏览器、其它推理服务）")
@@ -217,6 +261,8 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
             "vram_other_mib": vram_other_mib,
             "ram_total_gib": round(ram["total"] / GiB, 1),
             "ram_available_gib": round(ram_avail, 1),
+            "engine_running": running,
+            "engine_model_match": same_model,
         },
         "tiers": [
             {
