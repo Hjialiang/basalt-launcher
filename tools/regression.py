@@ -117,6 +117,12 @@ def main():
         time.sleep(3)
     check("引擎加载完成", phase == "loaded", f"phase={phase}")
 
+    # 引擎已经在跑：自检的「显存 + 内存」不能判失败（不能拿空闲量和模型体积比）
+    status, det = req(LOCAL + "/api/detect?model=" + urllib.parse.quote(model), op)
+    mem = next((i for i in det.get("items", []) if i.get("key") == "memory"), {})
+    check("运行中自检：显存 + 内存不报失败", mem.get("status") == "ok",
+          f"{mem.get('status')} · {str(mem.get('detail', ''))[:60]}")
+
     # ---- 对话 & 测试请求 ----
     status, chat = req(LOCAL + "/api/chat", op, "POST",
                        {"messages": [{"role": "user", "content": "回答一个字：好"}], "max_tokens": 16,

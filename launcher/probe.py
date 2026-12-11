@@ -158,6 +158,72 @@ def scan_paths(settings: dict) -> list:
     return rows
 
 
+def _same_file(a: str, b: str) -> bool:
+    """两个模型路径是否指向同一个文件（相对路径、大小写都不敏感）。"""
+    if not a or not b:
+        return False
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except OSError:
+        return a.strip().lower() == b.strip().lower()
+
+
+def _engine_is_running(settings: dict) -> tuple[bool, str]:
+    """引擎是否在运行（包括不是本启动器启动的外部进程），以及它加载的模型。
+
+    只看 manager.running() 会漏掉「启动器重启过、引擎还在后台跑」的情况：
+    那时 proc 为空，但端口上有服务、显存里已经装着模型。
+    """
+    try:
+        state = eng.manager.status(settings)
+    except Exception:      # noqa: BLE001
+        return eng.manager.running(), eng.manager.model_path or ""
+    running = bool(
+        state.get("running")
+        or state.get("external")
+        or state.get("phase") in ("starting", "ready", "loaded", "external")
+    )
+    return running, state.get("model_path") or ""
+
+
+def memory_verdict(
+    model_size: int,
+    vram_free: int,
+    ram_free: int,
+    *,
+    running: bool,
+    running_model: str,
+    model_path: str,
+    vram_used: int = 0,
+    vram_total: int = 0,
+) -> tuple[str, str, str]:
+    """「显存 + 内存」这项检查的判定逻辑，抽出来方便单独测试。
+
+    关键点：引擎已经在跑的时候，显存和内存本来就被它占着，不能再拿「空闲量」
+    去和模型体积比，否则一定会判成放不下。
+    """
+    gib = 2 ** 30
+    if not model_size:
+        return ("info", f"显存空闲 {vram_free / gib:.1f} GiB · 内存可用 {ram_free / gib:.1f} GiB", "")
+    size = model_size / gib
+    if running:
+        if not running_model or _same_file(running_model, model_path):
+            detail = f"模型 {size:.1f} GiB，已经在运行，权重常驻显存与内存"
+            if vram_total:
+                detail += f"（显存 {vram_used / gib:.1f} / {vram_total / gib:.1f} GiB）"
+            return ("ok", detail + "，空闲值偏低属正常", "")
+        name = Path(running_model).name
+        return ("warn",
+                f"引擎正在运行另一个模型（{name}），当前模型 {size:.1f} GiB 需要先停引擎",
+                "在「运行」页停止引擎，再启动这个模型")
+    budget = vram_free + ram_free
+    ratio = model_size / budget if budget else 9
+    status = "ok" if ratio <= 0.92 else ("warn" if ratio <= 1.05 else "fail")
+    detail = f"模型 {size:.1f} GiB，可用显存 {vram_free / gib:.1f} GiB + 内存 {ram_free / gib:.1f} GiB"
+    hint = "" if status == "ok" else "内存紧张时先把其它占显存/内存的程序关掉，或调低常驻专家预算"
+    return status, detail, hint
+
+
 def detect(settings: dict, model_path: str = "") -> dict:
     items: list[dict] = []
     gpus = gpu_list()
@@ -170,7 +236,7 @@ def detect(settings: dict, model_path: str = "") -> dict:
         ver = out.strip().splitlines()[0] if out.strip() else "未知"
         items.append(_item("engine", "推理引擎", "ok" if code == 0 else "warn",
                            f"{exe.name} · {ver}" if code == 0 else f"存在但启动异常：{out.strip()[:120]}",
-                           "在「设置」里指向 basalt-v*-windows-x64 目录"))
+                           "" if code == 0 else "在「设置」里指向 basalt-v*-windows-x64 目录"))
     else:
         items.append(_item("engine", "推理引擎", "fail", f"找不到 {exe}",
                            "在「设置」里选择 Basalt 解压目录（含 bin\\basalt.exe）"))
@@ -225,29 +291,20 @@ def detect(settings: dict, model_path: str = "") -> dict:
                            "先安装/升级 NVIDIA 驱动"))
 
     # 4 内存 / 显存 与模型体积
-    vram_free = sum(g["vram_total_mib"] - g["vram_used_mib"] for g in gpus) * 1024 * 1024
+    vram_total = sum(g["vram_total_mib"] for g in gpus) * 1024 * 1024
+    vram_used = sum(g["vram_used_mib"] for g in gpus) * 1024 * 1024
+    vram_free = max(vram_total - vram_used, 0)
     ram_free = mem["available"]
     model_size = 0
     if model_path and Path(model_path).exists():
         model_size = Path(model_path).stat().st_size
-    loaded_now = eng.manager.running() and Path(eng.manager.model_path or "").resolve() == Path(model_path).resolve() if model_path else False
-    if model_size and loaded_now:
-        items.append(_item(
-            "memory", "显存 + 内存", "ok",
-            f"模型 {model_size / 2**30:.1f} GiB，已经在运行（权重常驻显存与内存）",
-        ))
-    elif model_size:
-        budget = vram_free + ram_free
-        ratio = model_size / budget if budget else 9
-        status = "ok" if ratio <= 0.92 else ("warn" if ratio <= 1.05 else "fail")
-        items.append(_item(
-            "memory", "显存 + 内存", status,
-            f"模型 {model_size / 2**30:.1f} GiB，可用显存 {vram_free / 2**30:.1f} GiB + 内存 {ram_free / 2**30:.1f} GiB",
-            "" if status == "ok" else "内存紧张时先把其它占显存/内存的程序关掉，或调低常驻专家预算",
-        ))
-    else:
-        items.append(_item("memory", "显存 + 内存", "info",
-                           f"显存空闲 {vram_free / 2**30:.1f} GiB · 内存可用 {ram_free / 2**30:.1f} GiB"))
+    running, running_model = _engine_is_running(settings)
+    status, detail, hint = memory_verdict(
+        model_size, vram_free, ram_free,
+        running=running, running_model=running_model, model_path=model_path,
+        vram_used=vram_used, vram_total=vram_total,
+    )
+    items.append(_item("memory", "显存 + 内存", status, detail, hint))
 
     # 5 模型文件
     if model_path:
