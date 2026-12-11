@@ -631,5 +631,6 @@
   "已运行 {t}": "up {t}",
   "模型 {m}": "model {m}",
   "{s} / {t} 个专家": "{s} / {t} experts",
-  "每个格子是一个专家；亮的是最近 {w} 秒被用到的（{hot} 个），橙色描边表示落在内存或 SSD 上。采样 {s} / {t}。": "Each cell is one expert; bright ones were used in the last {w}s ({hot}), orange outline means it lives in RAM or on SSD. Sampled {s} / {t}."
+  "每个格子是一个专家；亮的是最近 {w} 秒被用到的（{hot} 个），橙色描边表示落在内存或 SSD 上。采样 {s} / {t}。": "Each cell is one expert; bright ones were used in the last {w}s ({hot}), orange outline means it lives in RAM or on SSD. Sampled {s} / {t}.",
+  "http://主机:端口/<访问码>/": "http://host:port/<access-code>/"
 }
