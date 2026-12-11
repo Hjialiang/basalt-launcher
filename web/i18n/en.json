@@ -594,5 +594,18 @@
   "界面语言": "Interface language",
   "引擎依赖 · Python": "Engine deps · Python",
   "显存 {gpu} 个、内存 {ram} 个，运行时不读专家文件": "VRAM {gpu} experts, RAM {ram} experts, no expert reads from disk while running",
-  "已经把所有能用的内存都给了模型（显存放 {gpu} 个、内存放 {ram} 个）": "all available memory is handed to the model (VRAM {gpu}, RAM {ram})"
+  "已经把所有能用的内存都给了模型（显存放 {gpu} 个、内存放 {ram} 个）": "all available memory is handed to the model (VRAM {gpu}, RAM {ram})",
+  "GPU 负载": "GPU load",
+  "GPU 显存": "GPU memory",
+  "等待采样…": "Waiting for samples…",
+  "总共 {x} GiB": "Total {x} GiB",
+  "图形占用 {u}%": "render {u}%",
+  "已用 {u} / {t} GiB · 空闲 {f} GiB · 占用 {p}%": "Used {u} / {t} GiB · Free {f} GiB · {p}%",
+  "{u} 已用 / {t} · 剩余 {f} · 读 {r} MB/s · 写 {w} MB/s": "{u} used / {t} · {f} free · read {r} MB/s · write {w} MB/s",
+  "请求 {n} 次": "{n} requests",
+  "平均 {v} s": "avg {v} s",
+  "上下文上限 {n}": "context limit {n}",
+  "专家槽 {n}": "expert slots {n}",
+  "已运行 {t}": "up {t}",
+  "模型 {m}": "model {m}"
 }

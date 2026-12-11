@@ -16,7 +16,7 @@ The launcher is a small local HTTP server written with the Python standard libra
 - **Models** — scan `.basalt` packs, import, set current, reveal, remove. Paths only; no downloads
 - **Run** — footprint estimate (VRAM/RAM/disk) that recomputes as you edit; every launch parameter; start/stop/restart; API key; live console. **Parameters lock while the model runs**
 - **Chat** — a small self-test chat that reports first-token latency, decode/prefill tok/s and draft hit rate per reply
-- **Monitor** — CPU/RAM/disk/GPU, engine metrics, and an **expert map**: one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second
+- **Monitor** — CPU/RAM/disk/GPU, with **separate GPU load and GPU memory cards, each with a line chart**, engine metrics, and an **expert map**: one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second
 - **Settings** — self-check (engine dir, auto-detected Python, model dirs, GPU/CUDA/port/autostart/LAN/API reachability), autostart, close behaviour, **appearance (light/dark/system)**, **language**, **login**, model-source, LAN access
 
 ## Languages

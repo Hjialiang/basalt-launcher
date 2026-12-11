@@ -429,11 +429,23 @@
             <div class="meter-foot" id="hw-disk-foot">—</div>
           </div>
           <div class="card meter">
-            <div class="card-head"><span>GPU</span><span class="hint" id="hw-gpu-meta">—</span></div>
+            <div class="card-head"><span>GPU 负载</span><span class="hint" id="hw-gpu-meta">—</span></div>
             <div class="meter-value"><b id="hw-gpu">—</b><i>%</i></div>
             <div class="bar"><i id="hw-gpu-bar"></i></div>
             <div class="meter-foot" id="hw-gpu-foot">—</div>
+            <canvas class="spark chart" id="gpu-load-chart" height="64"></canvas>
           </div>
+        </div>
+
+        <div class="card meter">
+          <div class="card-head">
+            <span>GPU 显存</span>
+            <span class="hint" id="hw-vram-meta">—</span>
+          </div>
+          <div class="meter-value"><b id="hw-vram">—</b><i>GiB</i></div>
+          <div class="bar ram"><i class="ram" id="hw-vram-bar"></i></div>
+          <div class="meter-foot" id="hw-vram-foot">—</div>
+          <canvas class="spark chart tall" id="gpu-vram-chart" height="84"></canvas>
         </div>
 
         <div class="card">

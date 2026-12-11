@@ -1,4 +1,4 @@
-:root{
+﻿:root{
   color-scheme: light;
   --bg:#ffffff; --bg-trans:rgba(255,255,255,.92);
   --side:#f9fafb; --card:#ffffff; --surface-2:#f9fafb; --surface-3:#f1f3f5;
@@ -138,6 +138,9 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monos
 .stat-value i{font-style:normal;font-size:11.5px;color:var(--muted)}
 .stat-foot{font-size:11.5px;color:var(--muted)}
 .spark{width:100%;height:56px;display:block}
+.spark.chart{height:64px;margin-top:10px}
+.spark.chart.tall{height:84px}
+.meter .spark.chart{opacity:.95}
 
 .bar{height:8px;border-radius:999px;background:var(--line-soft);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .5s ease}

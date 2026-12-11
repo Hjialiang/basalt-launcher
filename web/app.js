@@ -1,4 +1,4 @@
-/* Basalt 启动器 · 前端 */
+﻿/* Basalt 启动器 · 前端 */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -207,6 +207,7 @@
     store.settings = data.settings || store.settings;
     store.engine = data.engine || null;
     store.machine = data.machine || null;
+    sampleGpu();
     store.engineVersion = data.engine_version || store.engineVersion || "";
     store.modelMeta = data.model_meta || store.modelMeta || {};
     store.autostartInfo = data.autostart || store.autostartInfo || {};
@@ -995,6 +996,24 @@
   /* ---------------- 监测（硬件 + 引擎） ---------------- */
   let monitorTimer = null;
   const ensHistory = [];
+  /* GPU 折线图的历史采样（在全局轮询里记，切到监测页就有曲线） */
+  const gpuHistory = { load: [], vram: [] };
+  let gpuSampleAt = 0;
+  const GPU_SAMPLES = 120;
+
+  function sampleGpu() {
+    const gpu = ((store.machine || {}).gpus || [])[0] || {};
+    if (!gpu.name) return;
+    const now = Date.now();
+    if (now - gpuSampleAt < 1200) return;
+    gpuSampleAt = now;
+    gpuHistory.load.push(Math.max(0, Math.min(100, Number(gpu.util) || 0)));
+    gpuHistory.vram.push((Number(gpu.vram_used_mib) || 0) / 1024);
+    while (gpuHistory.load.length > GPU_SAMPLES) {
+      gpuHistory.load.shift();
+      gpuHistory.vram.shift();
+    }
+  }
 
   function startMonitorLoop() {
     stopMonitorLoop();
@@ -1058,16 +1077,33 @@
     }
 
     if (gpu.name) {
+      const totalGiB = (Number(gpu.vram_total_mib) || 0) / 1024;
+      const usedGiB = (Number(gpu.vram_used_mib) || 0) / 1024;
+      const vramPct = totalGiB ? Math.min(100, (usedGiB / totalGiB) * 100) : 0;
+
       $("#hw-gpu").textContent = fmtNum(gpu.util, 0);
       $("#hw-gpu-bar").style.width = Math.min(100, gpu.util || 0) + "%";
       $("#hw-gpu-meta").textContent = gpu.name;
       $("#hw-gpu-foot").textContent =
-        `显存 ${gpu.vram_used_mib} / ${gpu.vram_total_mib} MiB · ${gpu.temp_c}°C`
+        `${fmtNum(gpu.temp_c, 0)}°C`
         + ` · ${fmtNum(gpu.power_w, 0)}/${fmtNum(gpu.power_limit_w, 0)} W`
-        + `${gpu.clock_mhz ? ` · ${gpu.clock_mhz} MHz` : ""}`;
+        + `${gpu.clock_mhz ? ` · ${gpu.clock_mhz} MHz` : ""}`
+        + `${gpu.util !== undefined ? ` · 图形占用 ${fmtNum(gpu.util, 0)}%` : ""}`;
+
+      $("#hw-vram").textContent = usedGiB.toFixed(1);
+      $("#hw-vram-bar").style.width = vramPct + "%";
+      $("#hw-vram-meta").textContent = `总共 ${totalGiB.toFixed(1)} GiB`;
+      $("#hw-vram-foot").textContent =
+        `已用 ${usedGiB.toFixed(1)} / ${totalGiB.toFixed(1)} GiB`
+        + ` · 空闲 ${Math.max(totalGiB - usedGiB, 0).toFixed(1)} GiB`
+        + ` · 占用 ${vramPct.toFixed(0)}%`;
     } else {
       $("#hw-gpu-meta").textContent = "未检测到 NVIDIA 显卡";
+      $("#hw-gpu-foot").textContent = "—";
+      $("#hw-vram-meta").textContent = "未检测到 NVIDIA 显卡";
+      $("#hw-vram-foot").textContent = "—";
     }
+    drawGpuCharts(gpu);
 
     renderEngineStats();
     renderExpertMap();
@@ -1261,6 +1297,90 @@
     grad.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = grad;
     ctx.fill();
+  }
+
+  /** 通用折线图：网格 + 渐变填充 + 末值点 + 顶部刻度 */
+  function drawLineChart(cv, values, opts) {
+    if (!cv || !cv.getContext) return;
+    const o = opts || {};
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth || 600;
+    const h = cv.clientHeight || 64;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const color = o.color || cssVar("--accent", "#4176e6");
+    const max = o.max || Math.max(...values, 1) * 1.15;
+
+    ctx.strokeStyle = cssVar("--line", "#e7dfd3");
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const y = Math.round((h - 2) * (i / 4)) + 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    if (!values.length) {
+      ctx.fillStyle = cssVar("--muted-2", "#b3a89c");
+      ctx.font = "11px system-ui";
+      ctx.fillText(window.I18N ? window.I18N.t("等待采样…") : "等待采样…", 4, h / 2 + 4);
+      return;
+    }
+
+    const step = w / Math.max(values.length - 1, 1);
+    const pt = (v, i) => [i * step, h - 2 - Math.min(v / max, 1) * (h - 10)];
+    ctx.beginPath();
+    values.forEach((v, i) => {
+      const [x, y] = pt(v, i);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    const [lx, ly] = pt(values[values.length - 1], values.length - 1);
+    ctx.lineTo(lx, h);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, color + "22");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(lx, ly, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    ctx.fillStyle = cssVar("--muted-2", "#b3a89c");
+    ctx.font = "10px system-ui";
+    const label = o.maxLabel || (o.unit === "%" ? "100%" : `${Number(max).toFixed(1)}${o.unit || ""}`);
+    ctx.fillText(label, 4, 10);
+  }
+
+  function drawGpuCharts(gpu) {
+    const totalGiB = (Number((gpu || {}).vram_total_mib) || 0) / 1024;
+    drawLineChart($("#gpu-load-chart"), gpuHistory.load, {
+      max: 100,
+      unit: "%",
+      color: cssVar("--accent", "#4176e6"),
+      maxLabel: "100%",
+    });
+    if (totalGiB > 0) {
+      drawLineChart($("#gpu-vram-chart"), gpuHistory.vram, {
+        max: totalGiB,
+        unit: " GiB",
+        color: cssVar("--ok", "#22a06b"),
+        maxLabel: `${totalGiB.toFixed(1)} GiB`,
+      });
+    }
   }
 
   function renderMachine() {
