@@ -789,6 +789,27 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "settings": public_settings(settings), "message": "已生成新的 API Key"})
             return
 
+        if path == "/api/clipboard":
+            # 只有本机界面能改宿主剪贴板；远端浏览器用客户端自己的 Clipboard API
+            if self._remote():
+                self._json({"ok": False, "error": "remote"})
+                return
+            text = str(body.get("text") or "")
+            if not text:
+                self._json({"ok": False, "error": "没有可复制的内容"}, 400)
+                return
+            try:
+                proc = subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive", "-Command", "$input | Set-Clipboard"],
+                    input=text, text=True, encoding="utf-8", errors="replace",
+                    capture_output=True, timeout=15, creationflags=0x08000000)
+                ok = proc.returncode == 0
+                err = (proc.stderr or "").strip()[:200]
+            except Exception as exc:      # noqa: BLE001
+                ok, err = False, str(exc)[:200]
+            self._json({"ok": ok, "error": "" if ok else (err or "写入剪贴板失败")})
+            return
+
         if path == "/api/shutdown":
             self._json({"ok": True})
             threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()

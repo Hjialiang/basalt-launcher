@@ -31,6 +31,65 @@
     return el;
   }
 
+  /** 复制文本：Clipboard API → execCommand → 选中后提示手动复制 */
+  async function copyText(text, okMessage, sourceEl) {
+    const msg = okMessage || "已复制";
+    const value = String(text || "");
+    if (!value || value.includes("未设置") || value.startsWith("（")) {
+      toast("没有可复制的内容", true);
+      return false;
+    }
+    // 本机界面：让启动器直接写 Windows 剪贴板，绕开浏览器权限
+    try {
+      const res = await api("/api/clipboard", { text: value });
+      if (res && res.ok) {
+        toast(msg);
+        return true;
+      }
+    } catch (e) { /* 远端或失败，继续 */ }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        window.focus();
+        await navigator.clipboard.writeText(value);
+        toast(msg);
+        return true;
+      }
+    } catch (e) { /* 走退路 */ }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = value;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-1000px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, value.length);
+      const ok = document.execCommand("copy");
+      ta.remove();
+      if (ok) {
+        toast(msg);
+        return true;
+      }
+    } catch (e) { /* 继续 */ }
+    if (sourceEl) {
+      try {
+        if (sourceEl.select) {
+          sourceEl.focus();
+          sourceEl.select();
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(sourceEl);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      } catch (e) { /* 忽略 */ }
+    }
+    toast("浏览器拦住了自动复制，已选中文本，按 Ctrl+C 复制", true);
+    return false;
+  }
+
   async function api(path, body) {
     const headers = {};
     const opts = { headers, credentials: "same-origin" };
@@ -649,8 +708,18 @@
     const lanOn = e.lan || s.lan;
     const urls = (e.lan_urls || []).length ? e.lan_urls : [configLanUrl(port)];
     $("#run-lan-url").textContent = lanOn ? urls.join("  ") : "（未开启）";
-    const key = e.api_key || s.api_key || "";
-    $("#run-key").value = key;
+    // 显示「已保存」的 Key；引擎在跑时它可能还是启动时的旧值，不覆盖用户输入
+    const key = s.api_key || e.api_key || "";
+    const keyInput = $("#run-key");
+    if (keyInput && document.activeElement !== keyInput && keyInput.value !== key) {
+      keyInput.value = key;
+    }
+    const keyNote = $("#run-key-note");
+    if (keyNote) {
+      const stale = Boolean(e.api_key && s.api_key && e.api_key !== s.api_key);
+      keyNote.hidden = !stale;
+      keyNote.textContent = stale ? "引擎正在使用启动时的 Key，保存后重启引擎生效" : "";
+    }
     $("#run-log-state").textContent = STATE_TEXT[e.phase || "idle"] || "";
   }
 
@@ -1858,9 +1927,8 @@
       const btn = ev.target.closest("[data-copy]");
       if (!btn) return;
       const target = $("#" + btn.dataset.copy);
-      const text = target ? target.textContent : "";
-      if (!text || text.includes("未设置") || text.startsWith("（")) { toast("还没有可复制的内容", true); return; }
-      navigator.clipboard.writeText(text).then(() => toast("已复制"));
+      const text = target ? String(target.textContent || "").trim() : "";
+      copyText(text, "已复制", target);
     });
 
 
@@ -1893,7 +1961,7 @@
     on("#st-copy-autostart", "click", async () => {
       const info = (await api("/api/state")).autostart || {};
       if (!info.enabled || !info.command) { toast("还没有登记开机自启", true); return; }
-      navigator.clipboard.writeText(info.command).then(() => toast("已复制自启命令"));
+      copyText(info.command, "已复制自启命令");
     });
 
     // 局域网 Web 访问
@@ -1921,7 +1989,7 @@
       const web = store.web || {};
       const url = (web.urls || [])[0];
       if (!url) { toast("先开启局域网访问再复制", true); return; }
-      navigator.clipboard.writeText(url).then(() => toast("已复制，其他电脑直接在浏览器打开"));
+      copyText(url, "已复制，其他电脑直接在浏览器打开");
     });
     on("#st-web-lan", "change", () => {
       const tokenInput = $("#st-web-token");
@@ -1942,7 +2010,7 @@
     on("#run-key-copy", "click", () => {
       const key = $("#run-key").value.trim();
       if (!key) { toast("还没有 API Key，点「生成」", true); return; }
-      navigator.clipboard.writeText(key).then(() => toast("已复制 API Key"));
+      copyText(key, "已复制 API Key", $("#run-key"));
     });
     on("#run-key-save", "click", async () => {
       const res = await api("/api/settings", { settings: { api_key: $("#run-key").value.trim() } });
