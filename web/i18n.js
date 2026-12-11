@@ -281,8 +281,25 @@
     return dict ? translate(text) : text;
   }
 
+  /* 登录页没有本地记录（换浏览器/换设备）时，问服务端要启动器里选的语言 */
+  async function serverLocale() {
+    try {
+      const resp = await fetch("api/session", { cache: "no-store" });
+      if (!resp.ok) return "";
+      const data = await resp.json();
+      return (data && data.locale) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
   document.addEventListener("DOMContentLoaded", async () => {
-    const initial = resolve(savedLocale());
+    const saved = savedLocale();
+    let initial = resolve(saved);
+    if (!LOCALES.includes(saved)) {
+      const fromServer = await serverLocale();
+      if (fromServer) initial = resolve(fromServer);
+    }
     await setLocale(initial, { persist: false });
     startObserver();
     applyAll();

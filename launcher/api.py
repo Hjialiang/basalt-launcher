@@ -353,6 +353,7 @@ class Handler(BaseHTTPRequestHandler):
                 "authenticated": bool(authed),
                 "user": current.get("auth_user") or "admin",
                 "sessions": login.session_count(),
+                "locale": current.get("locale") or "auto",
             })
             return
 
