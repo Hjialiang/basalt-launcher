@@ -207,7 +207,6 @@
     store.settings = data.settings || store.settings;
     store.engine = data.engine || null;
     store.machine = data.machine || null;
-    sampleGpu();
     store.engineVersion = data.engine_version || store.engineVersion || "";
     store.modelMeta = data.model_meta || store.modelMeta || {};
     store.autostartInfo = data.autostart || store.autostartInfo || {};
@@ -996,23 +995,39 @@
   /* ---------------- 监测（硬件 + 引擎） ---------------- */
   let monitorTimer = null;
   const ensHistory = [];
-  /* GPU 折线图的历史采样（在全局轮询里记，切到监测页就有曲线） */
-  const gpuHistory = { load: [], vram: [] };
-  let gpuSampleAt = 0;
-  const GPU_SAMPLES = 120;
+  /* 六个硬件指标的折线图历史（后台每 3 秒采一次，切到监测页就有曲线） */
+  const hwHistory = { cpu: [], mem: [], diskio: [], net: [], gpu: [], vram: [] };
+  let hwSampleAt = 0;
+  const HW_SAMPLES = 120;
 
-  function sampleGpu() {
-    const gpu = ((store.machine || {}).gpus || [])[0] || {};
-    if (!gpu.name) return;
+  function pushSample(key, value) {
+    const arr = hwHistory[key];
+    arr.push(Number.isFinite(value) ? value : 0);
+    while (arr.length > HW_SAMPLES) arr.shift();
+  }
+
+  function sampleHw(hw) {
+    if (!hw) return;
     const now = Date.now();
-    if (now - gpuSampleAt < 1200) return;
-    gpuSampleAt = now;
-    gpuHistory.load.push(Math.max(0, Math.min(100, Number(gpu.util) || 0)));
-    gpuHistory.vram.push((Number(gpu.vram_used_mib) || 0) / 1024);
-    while (gpuHistory.load.length > GPU_SAMPLES) {
-      gpuHistory.load.shift();
-      gpuHistory.vram.shift();
-    }
+    if (now - hwSampleAt < 900) return;
+    hwSampleAt = now;
+    pushSample("cpu", Number((hw.cpu || {}).usage) || 0);
+    pushSample("mem", Number((hw.memory || {}).percent) || 0);
+    const disk = hw.disk || {};
+    pushSample("diskio", (Number(disk.read_mbps) || 0) + (Number(disk.write_mbps) || 0));
+    const net = hw.net || {};
+    pushSample("net", (Number(net.down_mbps) || 0) + (Number(net.up_mbps) || 0));
+    const gpu = ((hw.gpus || [])[0]) || {};
+    pushSample("gpu", Math.max(0, Math.min(100, Number(gpu.util) || 0)));
+    pushSample("vram", (Number(gpu.vram_used_mib) || 0) / 1024);
+  }
+
+  async function refreshHw() {
+    const hw = await api("/api/hw");
+    if (!hw || !hw.ok) return;
+    store.hw = hw;
+    sampleHw(hw);
+    if (store.page === "monitor") renderMonitor();
   }
 
   function startMonitorLoop() {
@@ -1029,8 +1044,8 @@
   }
 
   async function loadMonitor() {
-    const [hw, ens] = await Promise.all([api("/api/hw"), api("/api/engine-stats")]);
-    if (hw && hw.ok) store.hw = hw;
+    if (!store.hw) await refreshHw();
+    const ens = await api("/api/engine-stats");
     if (ens && ens.ok) {
       store.ens = ens;
       const tps = (ens.metrics || {}).decode_tps || 0;
@@ -1042,17 +1057,36 @@
     renderMonitor();
   }
 
+  /** 取翻译并替换 {name} 占位符 */
+  function t(key, vars) {
+    let out = key;
+    try {
+      if (window.I18N && typeof window.I18N.t === "function") {
+        out = window.I18N.t(key) || key;
+      }
+    } catch (e) {
+      out = key;
+    }
+    if (vars) {
+      Object.keys(vars).forEach((name) => {
+        out = out.split("{" + name + "}").join(String(vars[name]));
+      });
+    }
+    return out;
+  }
+
   function renderMonitor() {
     const hw = store.hw || {};
     const cpu = hw.cpu || {};
     const mem = hw.memory || {};
     const disk = hw.disk || {};
+    const net = hw.net || {};
     const gpu = (hw.gpus || [])[0] || {};
 
     if (cpu.usage !== undefined) {
       $("#hw-cpu").textContent = fmtNum(cpu.usage, 0);
       $("#hw-cpu-bar").style.width = Math.min(100, cpu.usage) + "%";
-      $("#hw-cpu-meta").textContent = `${cpu.cores || "?"} 核 / ${cpu.threads || "?"} 线程`;
+      $("#hw-cpu-meta").textContent = t("{c} 核 / {t} 线程", { c: cpu.cores || "?", t: cpu.threads || "?" });
       $("#hw-cpu-foot").textContent = `${cpu.name || "CPU"}${cpu.freq_mhz ? ` · 当前 ${cpu.freq_mhz} MHz` : ""}`;
     }
 
@@ -1063,17 +1097,39 @@
       const mods = (mem.modules || [])
         .map((m) => `${m.size_gib} GiB${m.speed ? ` ${m.speed} MT/s` : ""}`)
         .join(" + ");
-      $("#hw-mem-foot").textContent = `已用 ${fmtBytes(mem.used)} · 可用 ${fmtBytes(mem.available)}`
-        + (mods ? ` · ${mods}` : " · 内存条信息读取中…");
+      $("#hw-mem-foot").textContent = t("已用 {u} · 可用 {f}", {
+        u: fmtBytes(mem.used), f: fmtBytes(mem.available),
+      }) + (mods ? ` · ${mods}` : ` · ${t("内存条信息读取中…")}`);
     }
 
     if (disk.total) {
       $("#hw-disk").textContent = fmtNum(disk.percent, 0);
       $("#hw-disk-bar").style.width = Math.min(100, disk.percent || 0) + "%";
       $("#hw-disk-meta").textContent = disk.drive || "C:";
-      $("#hw-disk-foot").textContent =
-        `${fmtBytes(disk.used)} 已用 / ${fmtBytes(disk.total)} · 剩余 ${fmtBytes(disk.free)}`
-        + ` · 读 ${fmtNum(disk.read_mbps, 1)} MB/s · 写 ${fmtNum(disk.write_mbps, 1)} MB/s`;
+      $("#hw-disk-foot").textContent = t(
+        "{u} 已用 / {t} · 剩余 {f} · 读 {r} MB/s · 写 {w} MB/s", {
+          u: fmtBytes(disk.used), t: fmtBytes(disk.total), f: fmtBytes(disk.free),
+          r: fmtNum(disk.read_mbps, 1), w: fmtNum(disk.write_mbps, 1),
+        });
+    }
+
+    if (net.available === false) {
+      $("#hw-net").textContent = "—";
+      $("#hw-net-meta").textContent = "需要 psutil";
+      $("#hw-net-foot").textContent = "装好 psutil 后这里会显示网卡吞吐";
+    } else {
+      const down = Number(net.down_mbps) || 0;
+      const up = Number(net.up_mbps) || 0;
+      const total = down + up;
+      const peak = Math.max(...hwHistory.net, 0.05) * 1.15;
+      $("#hw-net").textContent = total >= 1 ? total.toFixed(1) : total.toFixed(2);
+      $("#hw-net-bar").style.width = Math.min(100, (total / peak) * 100) + "%";
+      $("#hw-net-meta").textContent = t("↓ {d} · ↑ {u} MB/s", {
+        d: down.toFixed(2), u: up.toFixed(2),
+      });
+      $("#hw-net-foot").textContent = t("累计 ↓ {d} · ↑ {u} · 峰值 {p} MB/s", {
+        d: fmtBytes(net.total_down), u: fmtBytes(net.total_up), p: peak.toFixed(1),
+      });
     }
 
     if (gpu.name) {
@@ -1084,26 +1140,25 @@
       $("#hw-gpu").textContent = fmtNum(gpu.util, 0);
       $("#hw-gpu-bar").style.width = Math.min(100, gpu.util || 0) + "%";
       $("#hw-gpu-meta").textContent = gpu.name;
-      $("#hw-gpu-foot").textContent =
-        `${fmtNum(gpu.temp_c, 0)}°C`
-        + ` · ${fmtNum(gpu.power_w, 0)}/${fmtNum(gpu.power_limit_w, 0)} W`
-        + `${gpu.clock_mhz ? ` · ${gpu.clock_mhz} MHz` : ""}`
-        + `${gpu.util !== undefined ? ` · 图形占用 ${fmtNum(gpu.util, 0)}%` : ""}`;
+      $("#hw-gpu-foot").textContent = t("{temp}°C · {pw}/{pl} W", {
+        temp: fmtNum(gpu.temp_c, 0), pw: fmtNum(gpu.power_w, 0), pl: fmtNum(gpu.power_limit_w, 0),
+      }) + (gpu.clock_mhz ? ` · ${gpu.clock_mhz} MHz` : "")
+        + (gpu.util !== undefined ? ` · ${t("图形占用 {u}%", { u: fmtNum(gpu.util, 0) })}` : "");
 
       $("#hw-vram").textContent = usedGiB.toFixed(1);
       $("#hw-vram-bar").style.width = vramPct + "%";
-      $("#hw-vram-meta").textContent = `总共 ${totalGiB.toFixed(1)} GiB`;
-      $("#hw-vram-foot").textContent =
-        `已用 ${usedGiB.toFixed(1)} / ${totalGiB.toFixed(1)} GiB`
-        + ` · 空闲 ${Math.max(totalGiB - usedGiB, 0).toFixed(1)} GiB`
-        + ` · 占用 ${vramPct.toFixed(0)}%`;
+      $("#hw-vram-meta").textContent = t("总共 {x} GiB", { x: totalGiB.toFixed(1) });
+      $("#hw-vram-foot").textContent = t("已用 {u} / {t} GiB · 空闲 {f} GiB · 占用 {p}%", {
+        u: usedGiB.toFixed(1), t: totalGiB.toFixed(1),
+        f: Math.max(totalGiB - usedGiB, 0).toFixed(1), p: vramPct.toFixed(0),
+      });
     } else {
       $("#hw-gpu-meta").textContent = "未检测到 NVIDIA 显卡";
       $("#hw-gpu-foot").textContent = "—";
       $("#hw-vram-meta").textContent = "未检测到 NVIDIA 显卡";
       $("#hw-vram-foot").textContent = "—";
     }
-    drawGpuCharts(gpu);
+    drawHwCharts(hw);
 
     renderEngineStats();
     renderExpertMap();
@@ -1143,8 +1198,8 @@
       if (meta) meta.textContent = "—";
       if (foot) {
         foot.textContent = ens.running
-          ? "引擎还没采样到专家位置，发一次请求后就有了。"
-          : "引擎没在运行：到「运行」里启动后这里会显示每个专家住在哪一层。";
+          ? t("引擎还没采样到专家位置，发一次请求后就有了。")
+          : t("引擎没在运行：到「运行」里启动后这里会显示每个专家住在哪一层。");
       }
       return;
     }
@@ -1153,7 +1208,7 @@
     tier.forEach((v) => { counts[Math.min(3, Math.max(0, v | 0))] += 1; });
     const shown = tier.length;
     const total = map.total || shown;
-    if (meta) meta.textContent = `${shown.toLocaleString()} / ${total.toLocaleString()} 个专家`;
+    if (meta) meta.textContent = t("{s} / {t} 个专家", { s: shown.toLocaleString(), t: total.toLocaleString() });
     if (legend) {
       legend.innerHTML = EXP_TIERS
         .map((t, i) => (counts[i] ? `<span class="exp-leg"><i style="background:${expColor(t.key)}"></i>${t.name} <b>${counts[i].toLocaleString()}</b></span>` : ""))
@@ -1204,9 +1259,9 @@
 
     const hotCount = routed.reduce((a, v) => a + (v > 0 ? 1 : 0), 0);
     if (foot) {
-      foot.textContent =
-        `每个格子是一个专家；亮的是最近 ${map.window_s || 1} 秒被用到的（${hotCount} 个），`
-        + `橙色描边表示落在内存或 SSD 上。采样 ${shown.toLocaleString()} / ${total.toLocaleString()}。`;
+      foot.textContent = t(
+        "每个格子是一个专家；亮的是最近 {w} 秒被用到的（{hot} 个），橙色描边表示落在内存或 SSD 上。采样 {s} / {t}。",
+        { w: map.window_s || 1, hot: hotCount, s: shown.toLocaleString(), t: total.toLocaleString() });
     }
   }
 
@@ -1238,12 +1293,12 @@
     const ctx = (live.context || {}).max_positions || m.max_context || 0;
     const uptime = (store.engine || {}).uptime || live.uptime_s || 0;
     const parts = [
-      `请求 ${m.requests_total || 0} 次`,
-      m.avg_latency_s ? `平均 ${fmtNum(m.avg_latency_s, 2)} s` : "",
-      ctx ? `上下文上限 ${Number(ctx).toLocaleString()}` : "",
-      m.expert_slots ? `专家槽 ${m.expert_slots}` : "",
-      uptime ? `已运行 ${fmtUptime(uptime)}` : "",
-      live.model ? `模型 ${live.model}` : "",
+      t("请求 {n} 次", { n: m.requests_total || 0 }),
+      m.avg_latency_s ? t("平均 {v} s", { v: fmtNum(m.avg_latency_s, 2) }) : "",
+      ctx ? t("上下文上限 {n}", { n: Number(ctx).toLocaleString() }) : "",
+      m.expert_slots ? t("专家槽 {n}", { n: m.expert_slots }) : "",
+      uptime ? t("已运行 {t}", { t: fmtUptime(uptime) }) : "",
+      live.model ? t("模型 {m}", { m: live.model }) : "",
     ].filter(Boolean);
     $("#ens-foot").textContent = parts.join(" · ");
     drawEnsSpark(ensHistory);
@@ -1365,19 +1420,35 @@
     ctx.fillText(label, 4, 10);
   }
 
-  function drawGpuCharts(gpu) {
-    const totalGiB = (Number((gpu || {}).vram_total_mib) || 0) / 1024;
-    drawLineChart($("#gpu-load-chart"), gpuHistory.load, {
-      max: 100,
-      unit: "%",
-      color: cssVar("--accent", "#4176e6"),
-      maxLabel: "100%",
+  function drawHwCharts(hw) {
+    const gpu = ((hw || {}).gpus || [])[0] || {};
+    const totalGiB = (Number(gpu.vram_total_mib) || 0) / 1024;
+    const netPeak = Math.max(Math.max(...hwHistory.net, 0.05) * 1.15, 0.1);
+    const accent = cssVar("--accent", "#4176e6");
+    const okColor = cssVar("--ok", "#22c55e");
+    const warnColor = cssVar("--warn", "#f59e0b");
+
+    drawLineChart($("#cpu-chart"), hwHistory.cpu, {
+      max: 100, unit: "%", color: accent, maxLabel: "100%",
+    });
+    drawLineChart($("#mem-chart"), hwHistory.mem, {
+      max: 100, unit: "%", color: okColor, maxLabel: "100%",
+    });
+    const diskPeak = Math.max(Math.max(...hwHistory.diskio, 0.2) * 1.15, 0.2);
+    drawLineChart($("#disk-chart"), hwHistory.diskio, {
+      max: diskPeak, unit: " MB/s", color: warnColor,
+      maxLabel: `${diskPeak.toFixed(1)} MB/s`,
+    });
+    drawLineChart($("#net-chart"), hwHistory.net, {
+      max: netPeak, unit: " MB/s", color: accent,
+      maxLabel: `${netPeak.toFixed(1)} MB/s`,
+    });
+    drawLineChart($("#gpu-load-chart"), hwHistory.gpu, {
+      max: 100, unit: "%", color: accent, maxLabel: "100%",
     });
     if (totalGiB > 0) {
-      drawLineChart($("#gpu-vram-chart"), gpuHistory.vram, {
-        max: totalGiB,
-        unit: " GiB",
-        color: cssVar("--ok", "#22a06b"),
+      drawLineChart($("#gpu-vram-chart"), hwHistory.vram, {
+        max: totalGiB, unit: " GiB", color: okColor,
         maxLabel: `${totalGiB.toFixed(1)} GiB`,
       });
     }
@@ -1918,6 +1989,8 @@
     await loadModels();
     go((location.hash || "#overview").slice(1));
     loadHot(false);
+    refreshHw();
+    setInterval(() => { if (!document.hidden) refreshHw(); }, 3000);
     setInterval(() => { if (!document.hidden) poll(); }, 1500);
     setInterval(() => { if (!document.hidden) pollLogs(); }, 1000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });

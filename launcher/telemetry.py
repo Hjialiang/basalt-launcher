@@ -25,6 +25,8 @@ _state: dict = {
     "cpu_freq": 0.0,
     "mem_modules": None,
     "mem_modules_at": 0.0,
+    "net_at": 0.0,
+    "net_io": None,
 }
 
 
@@ -196,6 +198,36 @@ def _gpu() -> list:
     return gpus
 
 
+# ---------- 网络 ----------
+def _network() -> dict:
+    """网卡吞吐（累计值与实时速率，psutil 不在时返回 0）。"""
+    down = up = 0.0
+    total_down = total_up = 0
+    if psutil:
+        try:
+            io = psutil.net_io_counters()
+            now = time.time()
+            with _lock:
+                prev = _state["net_io"]
+                prev_at = _state["net_at"]
+                _state["net_io"] = (io.bytes_recv, io.bytes_sent)
+                _state["net_at"] = now
+            total_down, total_up = io.bytes_recv, io.bytes_sent
+            if prev and now - prev_at > 0.2:
+                dt = now - prev_at
+                down = max((io.bytes_recv - prev[0]) / dt / 1024 ** 2, 0.0)
+                up = max((io.bytes_sent - prev[1]) / dt / 1024 ** 2, 0.0)
+        except Exception:      # noqa: BLE001
+            pass
+    return {
+        "down_mbps": round(down, 2),
+        "up_mbps": round(up, 2),
+        "total_down": total_down,
+        "total_up": total_up,
+        "available": bool(psutil),
+    }
+
+
 def snapshot() -> dict:
     """一次硬件快照（前端每 2 秒拉一次）。"""
     return {
@@ -203,6 +235,7 @@ def snapshot() -> dict:
         "cpu": _cpu(),
         "memory": _memory(),
         "disk": _disk(),
+        "net": _network(),
         "gpus": _gpu(),
         "psutil": bool(psutil),
     }

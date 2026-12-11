@@ -406,46 +406,52 @@
 
       <!-- ================= 监测 ================= -->
       <section class="page" id="page-monitor" hidden>
-        <div class="grid2">
+        <div class="grid3">
           <div class="card meter">
             <div class="card-head"><span>CPU</span><span class="hint" id="hw-cpu-meta">—</span></div>
             <div class="meter-value"><b id="hw-cpu">—</b><i>%</i></div>
             <div class="bar"><i id="hw-cpu-bar"></i></div>
             <div class="meter-foot" id="hw-cpu-foot">—</div>
+            <canvas class="spark chart" id="cpu-chart" height="56"></canvas>
           </div>
           <div class="card meter">
             <div class="card-head"><span>内存 · DDR</span><span class="hint" id="hw-mem-meta">—</span></div>
             <div class="meter-value"><b id="hw-mem">—</b><i>%</i></div>
             <div class="bar"><i class="ram" id="hw-mem-bar"></i></div>
             <div class="meter-foot" id="hw-mem-foot">—</div>
+            <canvas class="spark chart" id="mem-chart" height="56"></canvas>
           </div>
-        </div>
-
-        <div class="grid2">
           <div class="card meter">
             <div class="card-head"><span>磁盘 · SSD</span><span class="hint" id="hw-disk-meta">C:</span></div>
             <div class="meter-value"><b id="hw-disk">—</b><i>%</i></div>
             <div class="bar"><i class="disk" id="hw-disk-bar"></i></div>
             <div class="meter-foot" id="hw-disk-foot">—</div>
+            <canvas class="spark chart" id="disk-chart" height="56"></canvas>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <div class="card meter">
+            <div class="card-head"><span>网络</span><span class="hint" id="hw-net-meta">—</span></div>
+            <div class="meter-value"><b id="hw-net">—</b><i>MB/s</i></div>
+            <div class="bar"><i class="net" id="hw-net-bar"></i></div>
+            <div class="meter-foot" id="hw-net-foot">—</div>
+            <canvas class="spark chart" id="net-chart" height="56"></canvas>
           </div>
           <div class="card meter">
             <div class="card-head"><span>GPU 负载</span><span class="hint" id="hw-gpu-meta">—</span></div>
             <div class="meter-value"><b id="hw-gpu">—</b><i>%</i></div>
             <div class="bar"><i id="hw-gpu-bar"></i></div>
             <div class="meter-foot" id="hw-gpu-foot">—</div>
-            <canvas class="spark chart" id="gpu-load-chart" height="64"></canvas>
+            <canvas class="spark chart" id="gpu-load-chart" height="56"></canvas>
           </div>
-        </div>
-
-        <div class="card meter">
-          <div class="card-head">
-            <span>GPU 显存</span>
-            <span class="hint" id="hw-vram-meta">—</span>
+          <div class="card meter">
+            <div class="card-head"><span>GPU 显存</span><span class="hint" id="hw-vram-meta">—</span></div>
+            <div class="meter-value"><b id="hw-vram">—</b><i>GiB</i></div>
+            <div class="bar ram"><i class="ram" id="hw-vram-bar"></i></div>
+            <div class="meter-foot" id="hw-vram-foot">—</div>
+            <canvas class="spark chart" id="gpu-vram-chart" height="56"></canvas>
           </div>
-          <div class="meter-value"><b id="hw-vram">—</b><i>GiB</i></div>
-          <div class="bar ram"><i class="ram" id="hw-vram-bar"></i></div>
-          <div class="meter-foot" id="hw-vram-foot">—</div>
-          <canvas class="spark chart tall" id="gpu-vram-chart" height="84"></canvas>
         </div>
 
         <div class="card">
