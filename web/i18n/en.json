@@ -637,5 +637,10 @@
   "k8v5（实验）": "k8v5 (experimental)",
   "KV 驻留显存（cells）": "KV resident VRAM (cells)",
   "0 = KV 全部驻留显存；设成 20480 起，其余 KV 流式放内存，省出的显存给专家": "0 = keep all KV in VRAM; 20480 and up streams the rest from RAM, freeing VRAM for experts",
-  "KV 流式（内存）": "KV streamed (RAM)"
+  "KV 流式（内存）": "KV streamed (RAM)",
+  "关于": "About",
+  "启动器版本": "Launcher version",
+  "引擎版本": "Engine version",
+  "引擎依赖 Python": "Engine Python",
+  "数据目录": "Data folder"
 }

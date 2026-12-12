@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import engine as eng
+from . import __version__ as LAUNCHER_VERSION
 from . import hub
 from . import models as mod
 from . import net
@@ -354,6 +355,7 @@ class Handler(BaseHTTPRequestHandler):
                 "user": current.get("auth_user") or "admin",
                 "sessions": login.session_count(),
                 "locale": current.get("locale") or "auto",
+                "launcher_version": LAUNCHER_VERSION,
             })
             return
 
@@ -397,7 +399,9 @@ class Handler(BaseHTTPRequestHandler):
                     "urls": net.lan_urls(port, str(settings.get("web_token") or "")) if settings.get("web_lan") else [],
                     "remote": self._remote(),
                 },
-                "version": "1.0.0",
+                "launcher_version": LAUNCHER_VERSION,
+                "data_dir": str(cfg.DATA_DIR),
+                "version": LAUNCHER_VERSION,
             })
             return
         if path == "/api/models":

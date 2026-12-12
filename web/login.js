@@ -104,5 +104,14 @@
     $("#login-user").focus();
   }
 
-  document.addEventListener("DOMContentLoaded", bind);
+  async function showVersion() {
+    try {
+      const resp = await fetch("api/session", { cache: "no-store" });
+      const data = await resp.json();
+      const el = document.getElementById("login-ver");
+      if (el && data.launcher_version) el.textContent = "Basalt 启动器 v" + data.launcher_version;
+    } catch (e) { /* 忽略 */ }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => { bind(); showVersion(); });
 })();

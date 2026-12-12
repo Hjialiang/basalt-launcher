@@ -267,6 +267,9 @@
     store.engine = data.engine || null;
     store.machine = data.machine || null;
     store.engineVersion = data.engine_version || store.engineVersion || "";
+    store.launcherVersion = data.launcher_version || store.launcherVersion || "";
+    store.pythonEnv = data.python_env || store.pythonEnv || {};
+    store.dataDir = data.data_dir || store.dataDir || "";
     store.modelMeta = data.model_meta || store.modelMeta || {};
     store.autostartInfo = data.autostart || store.autostartInfo || {};
     store.web = data.web || store.web || {};
@@ -293,6 +296,15 @@
     if (store.page === "settings" && !store.settingsFilled) fillSettings();
   }
 
+  function renderAbout() {
+    const set = (id, text) => { const el = $(id); if (el) el.textContent = text || "—"; };
+    set("#about-app", store.launcherVersion ? "v" + store.launcherVersion : "—");
+    set("#about-engine", store.engineVersion ? "Basalt " + store.engineVersion : "—");
+    const py = store.pythonEnv || {};
+    set("#about-python", py.version ? `${py.version}（${py.source || "自动"}）` : "—");
+    set("#about-data", store.dataDir || "—");
+  }
+
   function renderHeader() {
     const e = store.engine || {};
     const names = { idle: "未运行", starting: "加载中", ready: "启动中", loaded: "运行中", stopping: "停止中", error: "出错", external: "运行中" };
@@ -302,6 +314,9 @@
     $("#top-engine").textContent = "Basalt" + ver;
     const sideVer = $("#side-ver-engine");
     if (sideVer) sideVer.textContent = store.engineVersion || "—";
+    const appVer = $("#side-ver-app");
+    if (appVer) appVer.textContent = store.launcherVersion || "—";
+    renderAbout();
     $("#top-model").textContent = e.model || (store.modelMeta && store.modelMeta.name)
       || (store.settings.last_model ? store.settings.last_model.split("\\").pop().replace(/\.basalt$/i, "") : "未选择模型");
     const dot = $("#side-dot");

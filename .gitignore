@@ -36,3 +36,6 @@ tools/i18n-source.json
 dist/
 build/
 *.spec
+
+# 构建时生成的版本资源
+.version_info.txt

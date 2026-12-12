@@ -17,11 +17,14 @@ try {
     if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
         throw 'python not found on PATH'
     }
+    $versionFile = & python tools\make_version_info.py
+    if (-not (Test-Path -LiteralPath $versionFile)) { throw "version file not generated" }
     $pyArgs = @(
         '-m', 'PyInstaller',
         '--noconfirm', '--clean', '--onefile',
         '--name', 'BasaltLauncher',
         '--icon', 'web\icon.ico',
+        '--version-file', $versionFile,
         '--add-data', 'web;web',
         '--hidden-import', 'winreg',
         '--exclude-module', 'tkinter',

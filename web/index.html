@@ -95,7 +95,7 @@
           <div class="side-status-sub" id="side-status-sub">等待启动</div>
         </div>
       </div>
-      <div class="side-ver">v1.0.0 · Basalt <span id="side-ver-engine">—</span></div>
+      <div class="side-ver" id="side-ver" title="启动器版本">v<span id="side-ver-app">—</span> · Basalt <span id="side-ver-engine">—</span></div>
     </div>
   </aside>
 
@@ -670,11 +670,16 @@
           <div class="form-actions">
             <button class="btn primary" id="st-web-apply">保存并应用</button>
           </div>
+        <div class="card">
+          <div class="card-head"><span>关于</span></div>
+          <div class="machine">
+            <div class="kv"><span>启动器版本</span><b id="about-app">—</b></div>
+            <div class="kv"><span>引擎版本</span><b id="about-engine">—</b></div>
+            <div class="kv"><span>引擎依赖 Python</span><b id="about-python">—</b></div>
+            <div class="kv"><span>数据目录</span><b id="about-data">—</b></div>
+          </div>
         </div>
       </section>
-    </div>
-  </main>
-</div>
 <div class="toast" id="toast"></div>
 
 <script src="i18n.js"></script>
