@@ -312,10 +312,8 @@
     $("#top-state").innerHTML = `<span class="dot dot-${phase}"></span>${names[phase] || phase}`;
     const ver = store.engineVersion ? ` ${store.engineVersion}` : "";
     $("#top-engine").textContent = "Basalt" + ver;
-    const sideVer = $("#side-ver-engine");
-    if (sideVer) sideVer.textContent = store.engineVersion || "—";
-    const appVer = $("#side-ver-app");
-    if (appVer) appVer.textContent = store.launcherVersion || "—";
+    const brandVer = $("#brand-app-ver");
+    if (brandVer) brandVer.textContent = store.launcherVersion || "—";
     renderAbout();
     $("#top-model").textContent = e.model || (store.modelMeta && store.modelMeta.name)
       || (store.settings.last_model ? store.settings.last_model.split("\\").pop().replace(/\.basalt$/i, "") : "未选择模型");
