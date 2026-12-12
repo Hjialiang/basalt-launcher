@@ -41,7 +41,7 @@ Mechanically: Chinese is the source copy and the other locales are `"Chinese sou
   ```
   The launcher itself only uses the standard library; those packages are for `basalt.exe serve`, and
   Self-check reports whether they are present.
-- The Basalt engine (`basalt.exe`) and a `.basalt` model pack
+- The Basalt engine (`basalt.exe`); verified with 0.7.1 and 0.7.3, plus a `.basalt` model pack
 - An NVIDIA Blackwell GPU — that is Basalt's requirement, not the launcher's
 
 ## Quick start

@@ -41,7 +41,7 @@
   python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
   ```
   启动器自己只用标准库；上面这些是引擎 `basalt.exe serve` 的依赖，「设置 → 启动器自检」会显示依赖是否齐全。
-- Basalt 引擎（`basalt.exe`，从上游取）与一个 `.basalt` 模型包
+- Basalt 引擎（`basalt.exe`，从上游取；已验证 0.7.1 / 0.7.3）与一个 `.basalt` 模型包
 - NVIDIA Blackwell 显卡（Basalt 引擎的要求，不是启动器的要求）
 
 ## 快速开始
