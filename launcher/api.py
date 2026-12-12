@@ -696,6 +696,13 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 data = eng.http_json(f"{eng.manager.base_url()}/v1/chat/completions",
                                      api_key, timeout_post=900, payload=payload)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (401, 403):
+                    self._json({"ok": False,
+                                "error": "API Key 与运行中的引擎不一致：重启引擎后生效"}, 502)
+                    return
+                self._json({"ok": False, "error": f"引擎返回 {exc.code}：{str(exc)[:160]}"}, 502)
+                return
             except Exception as exc:      # noqa: BLE001
                 hint = "引擎没在运行（或端口不通）"
                 text = str(exc)

@@ -326,13 +326,18 @@ def detect(settings: dict, model_path: str = "") -> dict:
     elif eng.port_free(port):
         items.append(_item("port", "服务端口", "ok", f"{port} 空闲"))
     else:
+        # 端口被占：先看是不是一个 Basalt（/health 不需要 Key，设置过 API Key 也能认）
+        health = {}
         try:
-            data = eng.http_json(f"http://127.0.0.1:{port}/v1/models", "", timeout=1.5)
-            names = ", ".join(m.get("id", "") for m in data.get("data", []))
-            items.append(_item("port", "服务端口", "warn",
-                               f"{port} 上已有服务在跑：{names or '未知'}",
-                               "这是外部启动的 Basalt；启动器会把它当成「外部引擎」显示，可直接连接使用"))
-        except Exception:
+            health = eng.http_json(f"http://127.0.0.1:{port}/health", "", timeout=1.5)
+        except Exception:      # noqa: BLE001
+            health = {}
+        if str(health.get("service") or "").lower() == "basalt":
+            name = health.get("model") or "未知模型"
+            items.append(_item("port", "服务端口", "ok",
+                               f"{port} 由外部启动的 Basalt 占用（{name}）",
+                               "启动器会把它当成「外部引擎」显示，可直接连接使用"))
+        else:
             items.append(_item("port", "服务端口", "fail", f"{port} 被别的程序占用",
                                "在「运行」里换一个端口"))
 
