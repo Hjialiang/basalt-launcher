@@ -642,5 +642,9 @@
   "启动器版本": "Launcher version",
   "引擎版本": "Engine version",
   "引擎依赖 Python": "Engine Python",
-  "数据目录": "Data folder"
+  "数据目录": "Data folder",
+  "推荐参数": "Recommended",
+  "按模型和显卡填入实测最优参数": "Fill in the measured best settings for this model and GPU",
+  "已应用推荐参数": "Recommended settings applied",
+  "这个模型还没有推荐参数": "No recommended settings for this model yet"
 }

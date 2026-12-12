@@ -22,6 +22,7 @@ from . import models as mod
 from . import net
 from . import probe
 from . import planner
+from . import recommend
 from . import pyenv
 from . import settings as cfg
 from . import telemetry
@@ -447,6 +448,26 @@ class Handler(BaseHTTPRequestHandler):
                     overrides[key] = value
             self._json({"ok": True, "plan": planner.plan(settings, model, overrides)})
             return
+        if path == "/api/recommend":
+            model = (query.get("model") or [settings.get("last_model") or ""])[0]
+            if not model:
+                self._json({"ok": True, "preset": None})
+                return
+            hw = telemetry.snapshot()
+            gpus = hw.get("gpus") or [{}]
+            vram_gib = (gpus[0].get("vram_total_mib") or 0) / 1024
+            mem = hw.get("memory") or {}
+            ram_gib = mem.get("total", 0) / 1024 ** 3
+            ram_avail_gib = mem.get("available", 0) / 1024 ** 3
+            info = mod.file_info(Path(model)) if Path(model).exists() else {}
+            preset = recommend.suggest(info.get("name") or Path(model).stem, vram_gib,
+                                       ram_gib, ram_avail_gib)
+            self._json({"ok": True, "preset": preset,
+                        "hw": {"vram_gib": round(vram_gib, 1),
+                               "ram_gib": round(ram_gib, 1),
+                               "ram_avail_gib": round(ram_avail_gib, 1)}})
+            return
+
         if path == "/api/scan-paths":
             self._json({"ok": True, "paths": probe.scan_paths(settings)})
             return

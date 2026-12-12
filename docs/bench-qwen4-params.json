@@ -1,0 +1,128 @@
+[
+ {
+  "name": "int8-direct-r1",
+  "cfg": {
+   "kv": "int8",
+   "ple_io": "direct",
+   "kv_resident": 0,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6616,
+  "vram_free_mib": 664,
+  "kv_resident": 0,
+  "decode_tps": 171.1,
+  "prompt_tps": 834.9,
+  "ttft_ms": 236.1,
+  "drafts_ok": 42,
+  "drafts": 71
+ },
+ {
+  "name": "int8-direct-r2",
+  "cfg": {
+   "kv": "int8",
+   "ple_io": "direct",
+   "kv_resident": 0,
+   "max_running": 2
+  },
+  "phase": "loaded",
+  "expert_slots": 6611,
+  "vram_free_mib": 596,
+  "kv_resident": 0,
+  "decode_tps": 168.5,
+  "prompt_tps": 854.0,
+  "ttft_ms": 231.1,
+  "drafts_ok": 39,
+  "drafts": 76
+ },
+ {
+  "name": "nvfp4-direct-r1",
+  "cfg": {
+   "kv": "nvfp4",
+   "ple_io": "direct",
+   "kv_resident": 0,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6637,
+  "vram_free_mib": 642,
+  "kv_resident": 0,
+  "decode_tps": 183.3,
+  "prompt_tps": 861.0,
+  "ttft_ms": 227.4,
+  "drafts_ok": 48,
+  "drafts": 64
+ },
+ {
+  "name": "q4_0-direct-r1",
+  "cfg": {
+   "kv": "q4_0",
+   "ple_io": "direct",
+   "kv_resident": 0,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6641,
+  "vram_free_mib": 642,
+  "kv_resident": 0,
+  "decode_tps": 181.7,
+  "prompt_tps": 842.1,
+  "ttft_ms": 232.3,
+  "drafts_ok": 44,
+  "drafts": 66
+ },
+ {
+  "name": "int8-pleRAM-r1",
+  "cfg": {
+   "kv": "int8",
+   "ple_io": "ram",
+   "kv_resident": 0,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6634,
+  "vram_free_mib": 643,
+  "kv_resident": 0,
+  "decode_tps": 181.8,
+  "prompt_tps": 1165.5,
+  "ttft_ms": 167.8,
+  "drafts_ok": 45,
+  "drafts": 61
+ },
+ {
+  "name": "nvfp4-pleRAM-r1",
+  "cfg": {
+   "kv": "nvfp4",
+   "ple_io": "ram",
+   "kv_resident": 0,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6649,
+  "vram_free_mib": 678,
+  "kv_resident": 0,
+  "decode_tps": 193.4,
+  "prompt_tps": 1246.9,
+  "ttft_ms": 157.2,
+  "drafts_ok": 44,
+  "drafts": 70
+ },
+ {
+  "name": "int8-kvres20k-r1",
+  "cfg": {
+   "kv": "int8",
+   "ple_io": "direct",
+   "kv_resident": 20480,
+   "max_running": 1
+  },
+  "phase": "loaded",
+  "expert_slots": 6343,
+  "vram_free_mib": 645,
+  "kv_resident": 20480,
+  "decode_tps": 175.9,
+  "prompt_tps": 679.0,
+  "ttft_ms": 289.0,
+  "drafts_ok": 41,
+  "drafts": 63
+ }
+]

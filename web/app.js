@@ -2018,6 +2018,32 @@
         tokenInput.value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
       }
     });
+    on("#run-recommend", "click", async () => {
+      const model = $("#run-model").value || (store.settings || {}).last_model || "";
+      if (!model) { toast("先选一个模型", true); return; }
+      const res = await api("/api/recommend?model=" + encodeURIComponent(model));
+      if (!res.ok || !res.preset) { toast("这个模型还没有推荐参数", true); return; }
+      const rec = res.preset.settings;
+      $("#run-kv").value = rec.kv;
+      $("#run-kvres").value = rec.kv_resident ?? 0;
+      $("#run-ple").value = rec.ple_io;
+      $("#run-running").value = rec.max_running;
+      if ($("#run-vision")) $("#run-vision").value = rec.vision || "dynamic";
+      if (rec.max_context) $("#run-ctx").value = String(rec.max_context);
+      $("#run-vram").value = rec.vram_reserve_mib;
+      $("#run-ram").value = rec.ram_reserve_mib;
+      $("#run-spec").value = rec.spec;
+      $("#run-cache").value = rec.expert_cache || "auto";
+      const note = $("#run-rec-note");
+      if (note) { note.hidden = false; note.textContent = res.preset.label + "：" + res.preset.note; }
+      if (engineBusy()) {
+        toast("参数已填入；停止引擎后点「保存并启动」生效");
+        return;
+      }
+      await saveRunNow();
+      toast("已应用推荐参数");
+    });
+
     on("#run-key-gen", "click", async () => {
       const res = await api("/api/settings/key", {});
       if (res.ok) {

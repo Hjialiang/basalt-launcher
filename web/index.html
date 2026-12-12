@@ -318,6 +318,7 @@
             </div>
             <div class="form-actions">
               <button class="btn primary" id="run-start">保存并启动</button>
+                 <button class="btn" id="run-recommend" title="按模型和显卡填入实测最优参数">推荐参数</button>
               <button class="btn" id="run-restart">重启</button>
               <button class="btn ghost" id="run-stop">停止</button>
             </div>
@@ -335,6 +336,7 @@
                 <button class="mini" id="run-key-copy">复制</button>
                 <button class="mini" id="run-key-save">保存</button>
               </div>
+              <p class="note" id="run-rec-note" hidden></p>
               <p class="note" id="run-key-note" hidden></p>
               <div class="kv-line"><span>模型名</span><code id="run-model-name">—</code><button class="mini" data-copy="run-model-name">复制</button></div>
               <p class="note">局域网访问时，客户端填 <code>http://本机IP:端口/v1</code>，并在 Header 里带 <code>Authorization: Bearer &lt;API Key&gt;</code>。</p>
