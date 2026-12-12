@@ -95,7 +95,7 @@
           <div class="side-status-sub" id="side-status-sub">等待启动</div>
         </div>
       </div>
-      <div class="side-ver">v1.0.0 · Basalt 0.7.1</div>
+      <div class="side-ver">v1.0.0 · Basalt <span id="side-ver-engine">—</span></div>
     </div>
   </aside>
 
@@ -277,9 +277,15 @@
                     <option value="fp16">fp16</option>
                     <option value="nvfp4">nvfp4</option>
                     <option value="q4_0">q4_0</option>
+                    <option value="k8v4">k8v4（实验）</option>
+                    <option value="k8v5">k8v5（实验）</option>
                   </select>
                 </label>
                 <label class="field"><span>并发槽位</span><input type="number" id="run-running" min="1" max="64"></label>
+                <label class="field"><span>KV 驻留显存（cells）</span>
+                  <input type="number" id="run-kvres" min="0" max="1048576" step="1024" placeholder="0 = 全部驻留">
+                  <span class="field-note">0 = KV 全部驻留显存；设成 20480 起，其余 KV 流式放内存，省出的显存给专家</span>
+                </label>
                 <label class="field"><span>视觉</span>
                   <select id="run-vision">
                     <option value="dynamic">dynamic（按需）</option>
@@ -509,7 +515,7 @@
             <label class="field">
               <span>Basalt 引擎目录</span>
               <div class="row">
-                <input class="input grow" id="st-engine" placeholder="C:\AI-Models\basalt-v0.7.1-windows-x64">
+                <input class="input grow" id="st-engine" placeholder="C:\AI-Models\basalt-v0.7.x-windows-x64">
                 <button class="btn small ghost" data-pick="dir" data-target="st-engine">浏览…</button>
               </div>
             </label>

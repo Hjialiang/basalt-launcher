@@ -437,7 +437,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             overrides = {}
             for key in ("ctx", "kv", "max_running", "vram_reserve_mib", "ram_reserve_mib",
-                        "resident_budget_gib", "expert_cache"):
+                        "resident_budget_gib", "expert_cache", "kv_resident"):
                 value = query.get(key, [None])[0]
                 if value not in (None, ""):
                     overrides[key] = value

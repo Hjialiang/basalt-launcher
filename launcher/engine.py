@@ -114,7 +114,7 @@ class EngineManager:
             "alias": Path(model_path).stem,
             "gpu": str(settings.get("gpu") or "0"),
             "max-context": int(settings.get("max_context") or 8192),
-            "max-running": int(settings.get("max_running") or 8),
+            "max-running": int(settings.get("max_running") or 1),
             "fit-max-tokens": True,      # 长对话贴近上下文上限时自动收缩 max_tokens，而不是直接 400
         }
         kv = settings.get("kv") or "fp16"
@@ -127,6 +127,8 @@ class EngineManager:
         engine: dict = {"ple-io": settings.get("ple_io") or "direct", "resident-experts": True}
         if int(settings.get("resident_budget_gib") or 0) > 0:
             engine["resident-budget-gib"] = int(settings["resident_budget_gib"])
+        if int(settings.get("kv_resident") or 0) > 0:
+            engine["kv-resident"] = int(settings["kv_resident"])
         if int(settings.get("vram_reserve_mib") or 0) > 0:
             engine["vram-reserve-mib"] = int(settings["vram_reserve_mib"])
         if int(settings.get("ram_reserve_mib") or 0) > 0:

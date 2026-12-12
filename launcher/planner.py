@@ -143,7 +143,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
 
     ctx = int(pick("ctx", settings.get("max_context") or 8192))
     kv_type = str(pick("kv", settings.get("kv") or "int8"))
-    max_running = int(pick("max_running", settings.get("max_running") or 8))
+    max_running = int(pick("max_running", settings.get("max_running") or 1))
     vram_reserve = int(pick("vram_reserve_mib", settings.get("vram_reserve_mib") or 700))
     ram_reserve = int(pick("ram_reserve_mib", settings.get("ram_reserve_mib") or 2048))
     expert_cache_raw = pick("expert_cache", settings.get("expert_cache") or "auto")
@@ -152,7 +152,11 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     n_experts = max(int(arch.get("experts") or 0), 1)
     per_expert_gib = info["experts_gib"] / n_experts
     fixed_gib = info["fixed_gib"]
+    kv_resident = int(pick("kv_resident", settings.get("kv_resident") or 0))
     kv_total = packinfo.kv_gib(arch, ctx, kv_type)
+    resident_cells = min(max(kv_resident, 0), ctx) if kv_resident else 0
+    kv_vram = packinfo.kv_gib(arch, resident_cells, kv_type) if resident_cells else kv_total
+    kv_ram = max(kv_total - kv_vram, 0.0)
 
     vram_total_mib, vram_used_mib, engine_used_mib = _vram_by_process()
     running, running_model = _engine_state(settings)
@@ -167,9 +171,9 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     ram = telemetry.snapshot()["memory"]
     engine_ram_gib = _engine_ram_gib()          # 引擎已经在跑时，它占的内存要从「已用」里还回来
     ram_avail = ram["available"] / GiB + engine_ram_gib
-    ram_budget = max(ram_avail - ram_reserve / 1024 - 1.0, 0)     # 1 GiB 给锁页拷贝/文件缓存
+    ram_budget = max(ram_avail - ram_reserve / 1024 - 1.0 - kv_ram, 0)     # 1 GiB 给锁页拷贝/文件缓存
 
-    room_for_experts = vram_free_budget - fixed_gib - kv_total
+    room_for_experts = vram_free_budget - fixed_gib - kv_vram
     if room_for_experts <= 0:
         experts_gpu = 0
     else:
@@ -191,7 +195,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     experts_file = n_experts - experts_gpu - experts_ram
     free_room_gib = max(ram_budget - experts_ram * per_expert_gib, 0)
 
-    gpu_used = fixed_gib + experts_gpu * per_expert_gib + kv_total
+    gpu_used = fixed_gib + experts_gpu * per_expert_gib + kv_vram
     ram_used = experts_ram * per_expert_gib + ram_reserve / 1024
     file_used = experts_file * per_expert_gib
     ple_gib = info["file_gib"]
@@ -211,10 +215,10 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     if leftover and not tracked:
         tips.append(f"检测到 {leftover} 个没被启动器跟踪的 basalt.exe 还在占显存"
                     "（多半是上次强退留下的），先到「运行」页停止或重启启动器")
-    if experts_gpu == 0 and fixed_gib + kv_total > vram_free_budget:
+    if experts_gpu == 0 and fixed_gib + kv_vram > vram_free_budget:
         level = "fail"
         title = "重启后显存放不下固定权重" if same_model else "显存连固定权重都放不下"
-        message = f"需要 {fixed_gib + kv_total:.1f} GiB（权重 {fixed_gib:.1f} + KV {kv_total:.1f}），可用只有 {vram_free_budget:.1f} GiB"
+        message = f"需要 {fixed_gib + kv_vram:.1f} GiB（权重 {fixed_gib:.1f} + KV {kv_vram:.1f}），可用只有 {vram_free_budget:.1f} GiB"
         tips.append("降低上下文或把 KV 精度换成 int8/nvfp4")
         tips.append("关掉占用显存的程序（浏览器、其它推理服务）")
     elif experts_file > 0:
@@ -255,6 +259,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
             "vram_reserve_mib": vram_reserve,
             "ram_reserve_mib": ram_reserve,
             "expert_cache": str(expert_cache_raw),
+            "kv_resident": kv_resident,
         },
         "hw": {
             "vram_total_mib": vram_total_mib,
@@ -273,7 +278,9 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
                 "parts": [
                     {"label": "固定权重（注意力/头/drafter）", "gib": round(fixed_gib, 2)},
                     {"label": f"专家缓存 · {experts_gpu} 个", "gib": round(experts_gpu * per_expert_gib, 2)},
-                    {"label": f"KV（{kv_type} · {ctx:,} ctx）", "gib": round(kv_total, 3)},
+                    {"label": (f"KV（{kv_type} · 驻留 {resident_cells:,} / {ctx:,} ctx）"
+                               if resident_cells else f"KV（{kv_type} · {ctx:,} ctx）"),
+                     "gib": round(kv_vram, 3)},
                     {"label": "其它程序 / 计算图", "gib": round((vram_other_mib + graph_mib) / 1024, 2)},
                 ],
             },
@@ -284,6 +291,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
                 "used_gib": round(ram_used, 2),
                 "parts": [
                     {"label": f"常驻专家 · {experts_ram} 个", "gib": round(experts_ram * per_expert_gib, 2)},
+                    *([{"label": "KV 流式（内存）", "gib": round(kv_ram, 3)}] if kv_ram > 0.01 else []),
                     {"label": "系统预留", "gib": round(ram_reserve / 1024, 2)},
                     {"label": "其余程序", "gib": round(max((ram["total"] - ram["available"]) / GiB - engine_ram_gib, 0), 2)},
                 ],

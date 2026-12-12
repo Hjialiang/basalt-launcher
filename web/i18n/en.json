@@ -632,5 +632,10 @@
   "模型 {m}": "model {m}",
   "{s} / {t} 个专家": "{s} / {t} experts",
   "每个格子是一个专家；亮的是最近 {w} 秒被用到的（{hot} 个），橙色描边表示落在内存或 SSD 上。采样 {s} / {t}。": "Each cell is one expert; bright ones were used in the last {w}s ({hot}), orange outline means it lives in RAM or on SSD. Sampled {s} / {t}.",
-  "http://主机:端口/<访问码>/": "http://host:port/<access-code>/"
+  "http://主机:端口/<访问码>/": "http://host:port/<access-code>/",
+  "k8v4（实验）": "k8v4 (experimental)",
+  "k8v5（实验）": "k8v5 (experimental)",
+  "KV 驻留显存（cells）": "KV resident VRAM (cells)",
+  "0 = KV 全部驻留显存；设成 20480 起，其余 KV 流式放内存，省出的显存给专家": "0 = keep all KV in VRAM; 20480 and up streams the rest from RAM, freeing VRAM for experts",
+  "KV 流式（内存）": "KV streamed (RAM)"
 }

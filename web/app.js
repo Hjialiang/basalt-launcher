@@ -300,6 +300,8 @@
     $("#top-state").innerHTML = `<span class="dot dot-${phase}"></span>${names[phase] || phase}`;
     const ver = store.engineVersion ? ` ${store.engineVersion}` : "";
     $("#top-engine").textContent = "Basalt" + ver;
+    const sideVer = $("#side-ver-engine");
+    if (sideVer) sideVer.textContent = store.engineVersion || "—";
     $("#top-model").textContent = e.model || (store.modelMeta && store.modelMeta.name)
       || (store.settings.last_model ? store.settings.last_model.split("\\").pop().replace(/\.basalt$/i, "") : "未选择模型");
     const dot = $("#side-dot");
@@ -610,6 +612,7 @@
   const RUN_FIELDS = [
     "#run-model", "#run-port", "#run-ctx", "#run-kv", "#run-running", "#run-vision",
     "#run-ple", "#run-spec", "#run-cache", "#run-vram", "#run-ram", "#run-extra", "#run-lan",
+    "#run-kvres",
   ];
   const BUSY_PHASES = ["starting", "ready", "loaded", "stopping", "external"];
 
@@ -664,7 +667,8 @@
     fillContextSelect($("#run-ctx"), s.max_context ?? 131072);
     $("#run-ctx-note").textContent = ctxNote($("#run-ctx").value);
     $("#run-kv").value = s.kv || "int8";
-    $("#run-running").value = s.max_running ?? 8;
+    $("#run-kvres").value = s.kv_resident || 0;
+    $("#run-running").value = s.max_running ?? 1;
     $("#run-vision").value = s.vision || "dynamic";
     $("#run-ple").value = s.ple_io || "direct";
     $("#run-spec").value = s.spec ?? 8;
@@ -684,7 +688,8 @@
       port: Number($("#run-port").value) || 8080,
       max_context: Number($("#run-ctx").value) || 131072,
       kv: $("#run-kv").value,
-      max_running: Number($("#run-running").value) || 8,
+      max_running: Number($("#run-running").value) || 1,
+      kv_resident: Number($("#run-kvres").value) || 0,
       vision: $("#run-vision").value,
       ple_io: $("#run-ple").value,
       vram_reserve_mib: Number($("#run-vram").value) || 700,
@@ -969,7 +974,8 @@
     return {
       ctx: Number($("#run-ctx").value) || 131072,
       kv: $("#run-kv").value || "int8",
-      max_running: Number($("#run-running").value) || 8,
+      max_running: Number($("#run-running").value) || 1,
+      kv_resident: Number($("#run-kvres").value) || 0,
       vram_reserve_mib: Number($("#run-vram").value) || 700,
       ram_reserve_mib: Number($("#run-ram").value) || 2048,
       expert_cache: ($("#run-cache").value || "").trim() || "auto",
