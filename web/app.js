@@ -1707,7 +1707,12 @@
   /* ---------------- 设置 ---------------- */
   function fillSettings() {
     const s = store.settings;
-    if (!s || !s.engine_dir) { store.settingsFilled = false; return; }   // 还没拿到状态，先别让人保存
+    // 只看「状态有没有拿到」，不能因为 engine_dir 为空就当成没加载完：
+    // 没装引擎时其它设置也要能改、能保存
+    if (!s || typeof s !== "object" || !Object.keys(s).length) {
+      store.settingsFilled = false;
+      return;
+    }
     store.settingsFilled = true;
     $("#st-engine").value = s.engine_dir || "";
     $("#st-watchdog").value = s.watchdog_seconds ?? 45;
@@ -1819,6 +1824,7 @@
   }
 
   async function saveSettings() {
+    if (!store.settingsFilled) fillSettings();     // 可能是守卫错过了一次填充
     if (!store.settingsFilled) {
       toast("设置还没加载完，稍等一下再保存", true);
       return;
