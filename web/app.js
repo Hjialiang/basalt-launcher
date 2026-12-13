@@ -1660,7 +1660,13 @@
     const box = $("#fix-box");
     if (box) box.hidden = false;
     const title = $("#fix-title");
-    if (title) title.textContent = action.target === "cuda" ? "正在修复 CUDA 环境…" : "正在修复 Python 依赖…";
+    if (title) title.textContent = action.target === "cuda" ? "正在修复 CUDA 环境" : "正在修复 Python 依赖";
+    const bar = $("#fix-bar");
+    if (bar) bar.style.width = "0%";
+    const pct = $("#fix-pct");
+    if (pct) pct.textContent = "0%";
+    const status = $("#fix-status");
+    if (status) status.textContent = "准备中";
     if (fixTimer) clearInterval(fixTimer);
     fixTimer = setInterval(pollFix, 1200);
     await pollFix();
@@ -1671,10 +1677,17 @@
     if (!st || !st.ok) return;
     const log = $("#fix-log");
     if (log) log.textContent = (st.log || []).join("\n");
+    const pctNum = Math.max(0, Math.min(100, Number(st.progress) || 0));
+    const bar = $("#fix-bar");
+    if (bar) bar.style.width = `${pctNum}%`;
+    const pct = $("#fix-pct");
+    if (pct) pct.textContent = `${pctNum}%`;
+    const status = $("#fix-status");
+    if (status) status.textContent = st.status || (st.phase === "done" ? "完成" : "进行中");
     const title = $("#fix-title");
     if (title) {
       title.textContent = st.phase === "done" ? "修复完成"
-        : st.phase === "error" ? "修复失败：" + (st.error || "")
+        : st.phase === "error" ? "修复失败"
         : "正在修复…";
     }
     if (!st.running) {

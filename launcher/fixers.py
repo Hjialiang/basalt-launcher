@@ -13,6 +13,7 @@ from . import settings as cfg
 
 STATE: dict = {
     "running": False, "target": "", "phase": "idle", "log": [], "error": "", "done": False,
+    "progress": 0, "status": "",
 }
 _LOCK = threading.Lock()
 CUDA_ROOT = Path(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA")
@@ -31,6 +32,13 @@ def _log(msg: str) -> None:
     print("[fix]", msg, flush=True)
 
 
+def _progress(percent: int, status: str) -> None:
+    with _LOCK:
+        STATE["progress"] = max(0, min(100, int(percent)))
+        STATE["status"] = status
+    print(f"[fix] {percent}% {status}", flush=True)
+
+
 def _set(**kwargs) -> None:
     with _LOCK:
         STATE.update(kwargs)
@@ -40,7 +48,8 @@ def start(target: str, settings: dict) -> tuple[bool, str]:
     with _LOCK:
         if STATE["running"]:
             return False, "已有修复任务在运行"
-        STATE.update(running=True, target=target, phase="start", log=[], error="", done=False)
+        STATE.update(running=True, target=target, phase="start", log=[], error="", done=False,
+                     progress=0, status="准备中")
     threading.Thread(target=_worker, args=(target, dict(settings or {})), daemon=True).start()
     return True, "已开始"
 
@@ -53,10 +62,11 @@ def _worker(target: str, settings: dict) -> None:
             _fix_cuda(settings)
         else:
             raise RuntimeError("未知的修复项")
+        _progress(100, "完成")
         _set(running=False, phase="done", done=True)
     except Exception as exc:      # noqa: BLE001
         _log(f"失败：{exc}")
-        _set(running=False, phase="error", done=True, error=str(exc))
+        _set(running=False, phase="error", done=True, error=str(exc), status=str(exc))
 
 
 def _run(cmd: list[str], timeout: float) -> tuple[int, str]:
@@ -140,20 +150,24 @@ def _persist_user_path(directory: Path) -> None:
 
 
 def _fix_cuda(settings: dict) -> None:
+    _progress(8, "检查 CUDA 运行库")
     _log("检查 CUDA 13 运行库（cuBLAS）…")
     directory = find_cublas_dir()
     if directory:
         _log(f"已找到 {directory}")
         if not _path_has(directory):
+            _progress(70, "写入 PATH")
             _log("目录不在 PATH 上，正在加入…")
             _persist_user_path(directory)
         else:
+            _progress(90, "已就绪")
             _log("已经在 PATH 上，无需修复")
         _log("完成：重新启动引擎即可")
         return
 
     if not _has_winget():
         raise RuntimeError("没找到 winget，请手动安装 CUDA 13 工具包（需要 cublas64_13.dll）")
+    _progress(20, "安装 CUDA 工具包（winget，约 3 GB）")
     _log("没有找到 CUDA 13 的 cuBLAS，开始用 winget 安装 NVIDIA CUDA Toolkit（体积较大，请耐心等待）…")
     code, out = _winget_install("Nvidia.CUDA", timeout=2400)
     _log(_tail(out, 800))
@@ -170,6 +184,7 @@ def _fix_cuda(settings: dict) -> None:
                     break
     if not directory:
         raise RuntimeError("安装完成但没找到 cublas64_13.dll，可能需要重启电脑后再试")
+    _progress(90, "写入 PATH")
     _persist_user_path(directory)
     _log("完成：CUDA 运行库已就绪，重新启动引擎即可")
 
@@ -197,9 +212,11 @@ def _pip_install(python: str, settings: dict) -> None:
 
 
 def _fix_python(settings: dict) -> None:
+    _progress(8, "查找 Python")
     _log("正在查找可用的 Python…")
     info = pyenv.resolve(force=True)
     if info.get("path") and info.get("deps_ok"):
+        _progress(95, "依赖已齐全")
         _log(f"已就绪：{info.get('version')} · {info['path']}")
         if not str(settings.get("python") or "").strip():
             merged = cfg.load()
@@ -211,6 +228,7 @@ def _fix_python(settings: dict) -> None:
     if not info.get("path"):
         if not _has_winget():
             raise RuntimeError("没找到可用的 Python，也没找到 winget；请手动安装 Python 3.12+")
+        _progress(25, "安装 Python 3.12（winget）")
         _log("没有找到 Python，开始用 winget 安装 Python 3.12…")
         code, out = _winget_install("Python.Python.3.12", timeout=1800)
         _log(_tail(out, 800))
@@ -223,8 +241,10 @@ def _fix_python(settings: dict) -> None:
 
     python = info["path"]
     if not info.get("deps_ok"):
+        _progress(55, "安装引擎依赖（pip）")
         _log(f"缺少依赖：{info.get('missing') or '未知'}，开始安装…")
         _pip_install(python, settings)
+        _progress(85, "校验依赖")
         info = pyenv.resolve(force=True)
         if not info.get("deps_ok"):
             raise RuntimeError(f"依赖仍未装齐：{info.get('missing') or '未知'}")

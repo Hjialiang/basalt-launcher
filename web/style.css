@@ -542,3 +542,7 @@ html[data-i18n-pending] body{visibility:hidden}
 /* 自检修复 */
 .item-action{margin-left:auto;flex:0 0 auto;align-self:center}
 .fix-log{margin:2px 0 0;max-height:200px;overflow:auto;font-family:"Cascadia Mono",Consolas,monospace;font-size:11px;line-height:1.6;color:var(--muted);white-space:pre-wrap;word-break:break-all}
+
+.fix-head{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;font-weight:600}
+.fix-head b{font-family:"Cascadia Mono",Consolas,monospace;font-size:12px;color:var(--accent-strong)}
+.fix-status{font-size:11.5px;color:var(--muted)}

@@ -615,7 +615,12 @@
           <div class="items" id="dt-items"><div class="empty-sub">点「重新检测」开始</div></div>
           <div class="test-body" id="dt-test-body" hidden></div>
           <div class="scan-result" id="fix-box" hidden>
-            <div class="hint" id="fix-title">正在修复…</div>
+            <div class="fix-head">
+              <span id="fix-title">正在修复…</span>
+              <b id="fix-pct">0%</b>
+            </div>
+            <div class="bar"><i id="fix-bar"></i></div>
+            <div class="fix-status" id="fix-status">准备中</div>
             <pre class="fix-log" id="fix-log"></pre>
           </div>
         </div>
