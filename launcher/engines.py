@@ -209,7 +209,17 @@ def scan(settings: dict) -> list[dict]:
     if alive != registry["hidden"]:
         registry["hidden"] = alive
         _save_registry(registry)
-    roots = [root, cfg.APP_DIR.parent]
+    # 列表来源：引擎仓库 + 当前引擎所在目录。
+    # 换了引擎目录后，旧目录里的引擎就不该再出现；没设引擎目录时才回退到启动器同级。
+    active_dir = str((settings or {}).get("engine_dir") or "").strip()
+    if active_dir:
+        try:
+            active_parent = Path(active_dir).expanduser().resolve().parent
+        except OSError:
+            active_parent = cfg.APP_DIR.parent
+    else:
+        active_parent = cfg.APP_DIR.parent
+    roots = [root, active_parent]
     found: dict[str, Path] = {}
     for base in roots:
         try:
