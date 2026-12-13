@@ -190,7 +190,7 @@ def _fix_cuda(settings: dict) -> None:
 
 
 # ---------------- Python ----------------
-def _pip_install(python: str, settings: dict) -> None:
+def _pip_install(python: str, settings: dict, allow_user: bool = True) -> None:
     engine = Path(str(settings.get("engine_dir") or ""))
     req = engine / "requirements.txt"
     base = [python, "-m", "pip", "install", "--disable-pip-version-check",
@@ -203,12 +203,37 @@ def _pip_install(python: str, settings: dict) -> None:
         _log("引擎目录没有 requirements.txt，改为安装：" + ", ".join(deps))
         cmd = base + deps
     code, out = _run(cmd, timeout=1800)
-    if code != 0:
+    if code != 0 and allow_user:
         _log("普通安装失败，改用 --user 重试…")
         code, out = _run(cmd + ["--user"], timeout=1800)
     _log(_tail(out, 800))
     if code != 0:
+        text = (out or "").lower()
+        if "externally-managed" in text or "managed by uv" in text:
+            raise RuntimeError("这个 Python 由 uv 管理，不能直接装包")
         raise RuntimeError("pip 安装依赖失败，请检查网络或使用代理")
+
+
+def _make_venv(base_python: str) -> str:
+    """给引擎依赖建一个独立环境（uv 管理的 Python 不允许直接装包）。"""
+    venv_dir = cfg.APP_DIR / ".venv"
+    venv_python = venv_dir / "Scripts" / "python.exe"
+    if venv_python.is_file():
+        _log(f"复用独立环境：{venv_dir}")
+        return str(venv_python)
+    _log(f"创建独立 Python 环境：{venv_dir}")
+    code, out = _run([base_python, "-m", "venv", str(venv_dir)], 300)
+    if code != 0 or not venv_python.is_file():
+        uv = shutil.which("uv")
+        if uv:
+            _log("python -m venv 不可用，改用 uv venv")
+            code, out = _run([uv, "venv", "--python", base_python, str(venv_dir)], 300)
+    if code != 0 or not venv_python.is_file():
+        raise RuntimeError("创建独立 Python 环境失败：" + _tail(out, 300))
+    code, out = _run([str(venv_python), "-m", "pip", "--version"], 120)
+    if code != 0:
+        raise RuntimeError("独立环境里没有 pip：" + _tail(out, 300))
+    return str(venv_python)
 
 
 def _fix_python(settings: dict) -> None:
@@ -243,11 +268,26 @@ def _fix_python(settings: dict) -> None:
     if not info.get("deps_ok"):
         _progress(55, "安装引擎依赖（pip）")
         _log(f"缺少依赖：{info.get('missing') or '未知'}，开始安装…")
-        _pip_install(python, settings)
+        try:
+            _pip_install(python, settings, allow_user=True)
+        except RuntimeError as exc:
+            _log(f"直接安装失败：{exc}")
+            _progress(62, "创建独立 Python 环境（venv）")
+            try:
+                python = _make_venv(python)
+            except RuntimeError as venv_exc:
+                raise RuntimeError(f"{exc}；自动建独立环境也失败：{venv_exc}") from venv_exc
+            _progress(72, "在独立环境中安装依赖")
+            _pip_install(python, settings, allow_user=False)
         _progress(85, "校验依赖")
         info = pyenv.resolve(force=True)
         if not info.get("deps_ok"):
-            raise RuntimeError(f"依赖仍未装齐：{info.get('missing') or '未知'}")
+            # resolve 可能还没拿到新 venv，直接用它校验一次
+            code, out = _run([python, "-c", "import numpy, jinja2, yaml, regex, tqdm, PIL, pypdf, psutil"],
+                             120)
+            if code != 0:
+                raise RuntimeError(f"依赖仍未装齐：{_tail(out, 300)}")
+            info = {"path": python, "deps_ok": True, "version": "venv"}
 
     merged = cfg.load()
     if str(merged.get("python") or "") != python:
