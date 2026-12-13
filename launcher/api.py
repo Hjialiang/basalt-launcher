@@ -16,6 +16,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import engine as eng
+from . import engines as engm
 from . import __version__ as LAUNCHER_VERSION
 from . import hub
 from . import models as mod
@@ -408,6 +409,25 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/models":
             self._json({"ok": True, "models": mod.scan(settings), "settings": settings})
             return
+        if path == "/api/engines":
+            self._json({
+                "ok": True,
+                "root": str(engm.repo_root(settings)),
+                "mirrors": engm.MIRRORS,
+                "engines": engm.scan(settings),
+                "active": engm.active_engine(settings),
+                "update": engm.cached_update(),
+                "download": engm.download_status(),
+                "hidden": len(engm._load_registry()["hidden"]),
+            })
+            return
+        if path == "/api/engines/check":
+            force = (query.get("force") or ["0"])[0] in ("1", "true")
+            self._json({"ok": True, "update": engm.check_update(settings, force=force)})
+            return
+        if path == "/api/engines/download/status":
+            self._json({"ok": True, "download": engm.download_status()})
+            return
         if path == "/api/logs":
             after = int(query.get("after", ["0"])[0] or 0)
             self._json({"ok": True, **eng.manager.logs(after)})
@@ -647,6 +667,82 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True})
                 return
             self._json({"ok": False, "error": "文件不存在"}, 404)
+            return
+
+        if path == "/api/engines/check":
+            force = bool(body.get("force"))
+            self._json({"ok": True, "update": engm.check_update(settings, force=force)})
+            return
+
+        if path == "/api/engines/activate":
+            target = str(body.get("path") or "").strip()
+            if not target:
+                self._json({"ok": False, "error": "没有指定引擎路径"}, 400)
+                return
+            if eng.manager.running():
+                self._json({"ok": False, "error": "引擎正在运行，请先停止再切换"}, 409)
+                return
+            ok, message = engm.activate(settings, target)
+            if not ok:
+                self._json({"ok": False, "error": message}, 400)
+                return
+            merged = dict(settings)
+            merged["engine_dir"] = target
+            settings = cfg.save(merged)
+            self._json({"ok": True, "message": f"已切换到引擎 v{message}",
+                        "version": message, "settings": public_settings(settings),
+                        "engines": engm.scan(settings)})
+            return
+
+        if path == "/api/engines/unhide":
+            count = engm.clear_hidden()
+            self._json({"ok": True, "message": f"已恢复 {count} 个被移除的引擎",
+                        "engines": engm.scan(settings)})
+            return
+
+        if path == "/api/engines/remove":
+            target = str(body.get("path") or "").strip()
+            delete_files = bool(body.get("delete_files"))
+            active = str((settings or {}).get("engine_dir") or "")
+            if target and Path(target).exists() and Path(target).resolve() == Path(active).resolve():
+                self._json({"ok": False, "error": "这是当前引擎，先切到别的版本再删除"}, 400)
+                return
+            if eng.manager.running():
+                self._json({"ok": False, "error": "引擎正在运行，请先停止"}, 409)
+                return
+            ok, message = engm.remove(settings, target, delete_files)
+            self._json({"ok": ok, "message": message, "error": "" if ok else message,
+                        "engines": engm.scan(settings)}, 200 if ok else 400)
+            return
+
+        if path == "/api/engines/import":
+            zip_path = str(body.get("zip") or "").strip()
+            ok, message, installed = engm.import_zip(settings, zip_path)
+            self._json({"ok": ok, "message": message, "model": installed,
+                        "error": "" if ok else message,
+                        "engines": engm.scan(settings)}, 200 if ok else 400)
+            return
+
+        if path == "/api/engines/download":
+            version = str(body.get("version") or "").strip()
+            ok, message = engm.start_download(settings, version)
+            self._json({"ok": ok, "message": message, "error": "" if ok else message},
+                       200 if ok else 409)
+            return
+
+        if path == "/api/engines/download/cancel":
+            ok, message = engm.cancel_download()
+            self._json({"ok": ok, "message": message, "error": "" if ok else message},
+                       200 if ok else 409)
+            return
+
+        if path == "/api/engines/reveal":
+            target = str(body.get("path") or "").strip()
+            if target and Path(target).exists():
+                subprocess.Popen(["explorer", "/select,", str(Path(target))])
+                self._json({"ok": True})
+                return
+            self._json({"ok": False, "error": "目录不存在"}, 404)
             return
 
         if path == "/api/engine/start":

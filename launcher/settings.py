@@ -23,6 +23,11 @@ RUN_DIR = DATA_DIR / "runs"
 
 DEFAULTS = {
     "engine_dir": "",
+    "engine_root": "",
+    "engine_auto_check": True,
+    "engine_check_hours": 6,
+    "engine_include_prerelease": False,
+    "engine_mirror": "",
     "python": "",
     "models_dirs": [],
     "host": "127.0.0.1",

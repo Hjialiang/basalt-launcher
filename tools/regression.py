@@ -74,6 +74,15 @@ def main():
         status, data = req(LOCAL + path, op)
         check(f"GET {path.split('?')[0]}", status == 200 and data.get("ok") is not False, f"{status}")
 
+    status, engines = req(LOCAL + "/api/engines", op)
+    check("GET /api/engines", status == 200 and engines.get("ok") is True, f"{status}")
+    if status == 200:
+        check("  引擎仓库路径非空", bool(engines.get("root")), str(engines.get("root")))
+        check("  至少识别到一个引擎", len(engines.get("engines") or []) >= 1,
+              f'{len(engines.get("engines") or [])} 个')
+    status, data = req(LOCAL + "/api/engines/activate", op, "POST", {"path": r"C:\definitely\missing"})
+    check("切换到不存在的引擎 -> 400", status == 400, f"{status}")
+
     status, models = req(LOCAL + "/api/models", op)
     entries = models.get("models") or []
     check("模型扫描有结果", len(entries) >= 1, f"{len(entries)} 个")

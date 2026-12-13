@@ -23,6 +23,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-engine" viewBox="0 0 24 24"><path d="M4 8h16v11H4z"/><path d="M8 8V5h8v3M8 13h8M8 16h5"/></symbol>
   <symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z"/></symbol>
   <symbol id="i-models" viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5L12 3zM3 12l9 4.5L21 12M3 16.5 12 21l9-4.5"/></symbol>
   <symbol id="i-run" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
@@ -60,6 +61,7 @@
     </div>
     <nav class="nav">
       <button class="nav-item active" data-page="overview" title="概览"><svg><use href="#i-overview"/></svg>概览</button>
+      <button class="nav-item" data-page="engines" title="引擎管理"><svg><use href="#i-engine"/></svg>引擎管理</button>
       <button class="nav-item" data-page="models" title="模型管理"><svg><use href="#i-models"/></svg>模型管理</button>
       <button class="nav-item" data-page="run" title="运行"><svg><use href="#i-run"/></svg>运行</button>
       <button class="nav-item" data-page="chat" title="对话测试"><svg><use href="#i-chat"/></svg>对话测试</button>
@@ -175,6 +177,88 @@
         <div class="card">
           <div class="card-head"><span>引擎日志</span><a class="mini" href="#run" id="ov-log-more">详细日志</a></div>
           <pre class="log mini-log" id="ov-log">（暂无日志）</pre>
+        </div>
+      </section>
+
+      <!-- ================= 引擎管理 ================= -->
+      <section class="page" id="page-engines" hidden>
+        <div class="card">
+          <div class="card-head"><span>当前引擎</span><span class="hint" id="eng-cur-badge">—</span></div>
+          <div class="row" style="justify-content:space-between;align-items:flex-start;gap:16px">
+            <div class="grow">
+              <div class="hero-name" id="eng-cur-name">未选择引擎</div>
+              <div class="hero-meta" id="eng-cur-meta">—</div>
+              <div class="hero-path" id="eng-cur-path"></div>
+            </div>
+            <div class="row-actions">
+              <button class="btn small" id="eng-open-cur">打开目录</button>
+              <button class="btn small ghost" id="eng-rescan">重新检测</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>已安装的引擎</span>
+            <span class="hint" id="eng-count">—</span>
+            <button class="mini" id="eng-unhide" hidden>恢复已移除的引擎</button>
+          </div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>版本</th><th>路径</th><th>大小</th><th>状态</th><th class="right">操作</th></tr></thead>
+              <tbody id="eng-body"></tbody>
+            </table>
+            <div class="empty" id="eng-empty" hidden>
+              <div class="empty-title">还没有引擎</div>
+              <div class="empty-sub">点下面「立即检查」下载最新版，或把引擎解压到仓库目录后点「重新检测」</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>版本更新</span><span class="hint" id="eng-upd-at">—</span></div>
+          <p class="note" id="eng-upd-text">还没有检查过更新。</p>
+          <div class="bar" id="eng-dl-wrap" hidden><i id="eng-dl-bar"></i></div>
+          <p class="note" id="eng-dl-text" hidden></p>
+          <div class="row" style="flex-wrap:wrap">
+            <button class="btn small" id="eng-check">立即检查</button>
+            <button class="btn small primary" id="eng-download" hidden>下载并安装</button>
+            <button class="btn small ghost" id="eng-cancel" hidden>取消下载</button>
+            <button class="btn small ghost" id="eng-release" hidden>打开发布页</button>
+          </div>
+          <div class="field-row" style="margin-top:14px">
+            <label class="field" style="flex:2 1 320px">
+              <span>引擎仓库（所有版本都放这里）</span>
+              <input class="input" id="eng-root" placeholder="默认：启动器目录\engines">
+            </label>
+            <label class="field">
+              <span>下载镜像</span>
+              <select id="eng-mirror" class="select"></select>
+            </label>
+            <label class="field">
+              <span>自动检查</span>
+              <select id="eng-auto" class="select">
+                <option value="1">每 6 小时</option>
+                <option value="0">关闭</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>预发布版</span>
+              <select id="eng-pre" class="select">
+                <option value="0">不包含</option>
+                <option value="1">包含</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn small" id="eng-save">保存设置</button>
+            <span class="hint" id="eng-root-note"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>从本地 zip 安装</span></div>
+          <p class="note">离线或内网环境：选官方发布包（例如 <code>basalt-v0.7.4-windows-x64.zip</code>），会自动解压到仓库并登记。</p>
+          <button class="btn small" id="eng-import">选择 zip…</button>
         </div>
       </section>
 

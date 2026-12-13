@@ -13,6 +13,7 @@
     engine: null,
     machine: null,
     models: [],
+    engines: {},
     detect: null,
     logLines: [],
     logCursor: 0,
@@ -21,7 +22,7 @@
     chat: { messages: [], decode: [], last: null, busy: false },
   };
 
-  const PAGE_TITLES = { overview: "概览", models: "模型管理", run: "运行", chat: "对话测试", monitor: "监测", settings: "设置" };
+  const PAGE_TITLES = { overview: "概览", engines: "引擎管理", models: "模型管理", run: "运行", chat: "对话测试", monitor: "监测", settings: "设置" };
 
   /* ---------------- 基础 ---------------- */
   /** 绑定事件；元素不存在时安静跳过，避免一个缺失把后面所有绑定拖死。 */
@@ -250,6 +251,7 @@
     $$(".nav-item").forEach((btn) => btn.classList.toggle("active", btn.dataset.page === page));
     $$(".page").forEach((el) => { el.hidden = el.id !== "page-" + page; });
     $("#page-title").textContent = PAGE_TITLES[page];
+    if (page === "engines") loadEngines();
     if (page === "models") loadModels();
     if (page === "monitor") startMonitorLoop(); else stopMonitorLoop();
     if (page === "settings") { fillSettings(); loadDetect(); }
@@ -1796,6 +1798,236 @@
   }
 
   /* ---------------- 事件绑定 ---------------- */
+  /* ---------------- 引擎管理 ---------------- */
+  let engPollTimer = null;
+
+  function engCmp(a, b) {
+    const pa = String(a || "0").split(".").map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || "0").split(".").map((x) => parseInt(x, 10) || 0);
+    for (let i = 0; i < 3; i += 1) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  async function loadEngines() {
+    const data = await api("/api/engines");
+    if (!data.ok) return;
+    store.engines = data;
+    renderEngines();
+    renderEngDownload();
+  }
+
+  function renderEngines() {
+    const d = store.engines || {};
+    const list = d.engines || [];
+    const active = d.active || {};
+    const upd = d.update || {};
+    const s = store.settings || {};
+
+    $("#eng-cur-name").textContent = active.valid ? active.name : "未选择引擎";
+    $("#eng-cur-meta").textContent = active.valid
+      ? `v${active.version} · ${active.size_mb} MB`
+      : "到下面的列表里选一个，或下载一个新版本";
+    $("#eng-cur-path").textContent = active.path || "";
+    const phase = (store.engine || {}).phase || "idle";
+    $("#eng-cur-badge").textContent = ["loaded", "external"].includes(phase) ? "运行中"
+      : (phase === "starting" || phase === "ready" ? "加载中" : "");
+
+    const body = $("#eng-body");
+    body.innerHTML = "";
+    $("#eng-empty").hidden = list.length > 0;
+    $("#eng-count").textContent = list.length ? `${list.length} 个版本` : "—";
+    const unhide = $("#eng-unhide");
+    if (unhide) { unhide.hidden = !(d.hidden > 0); unhide.textContent = `恢复已移除的引擎（${d.hidden || 0}）`; }
+    list.forEach((row) => {
+      const tr = document.createElement("tr");
+      const tags = [
+        row.active ? '<span class="tag ok">当前</span>' : "",
+        row.newest ? '<span class="tag">最新</span>' : "",
+        row.valid ? "" : `<span class="tag bad">无效</span>`,
+      ].join(" ");
+      const canDelete = row.in_repo && !row.active;
+      tr.innerHTML = `
+        <td><div class="name">v${escapeHtml(row.version || "?")}</div>${row.valid ? "" : `<div class="path" style="color:var(--fail)">${escapeHtml(row.error || "")}</div>`}</td>
+        <td><div class="path" title="${escapeHtml(row.path)}">${escapeHtml(row.path)}</div></td>
+        <td>${row.size_mb ? row.size_mb + " MB" : "—"}</td>
+        <td>${tags}</td>
+        <td class="right"><div class="row-actions">
+          ${row.active ? "" : `<button class="mini" data-act="activate" data-path="${escapeHtml(row.path)}">设为当前</button>`}
+          <button class="mini" data-act="reveal" data-path="${escapeHtml(row.path)}">打开目录</button>
+          <button class="mini" data-act="remove" data-path="${escapeHtml(row.path)}" data-delete="${canDelete ? "1" : "0"}">${canDelete ? "删除" : "移除"}</button>
+        </div></td>`;
+      body.appendChild(tr);
+    });
+    body.querySelectorAll("button[data-act]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const act = btn.dataset.act;
+        if (act === "activate") { await activateEngine(btn.dataset.path); }
+        else if (act === "reveal") { await api("/api/engines/reveal", { path: btn.dataset.path }); }
+        else if (act === "remove") { await removeEngine(btn.dataset.path, btn.dataset.delete === "1"); }
+      });
+    });
+
+    $("#eng-root").value = d.root || "";
+    const mirror = $("#eng-mirror");
+    if (mirror && !mirror.options.length) {
+      (d.mirrors || []).forEach((m) => {
+        const opt = document.createElement("option");
+        opt.value = m.id;
+        opt.textContent = m.label;
+        mirror.appendChild(opt);
+      });
+    }
+    if (mirror) mirror.value = s.engine_mirror || "direct";
+    $("#eng-auto").value = s.engine_auto_check === false ? "0" : "1";
+    $("#eng-pre").value = s.engine_include_prerelease ? "1" : "0";
+
+    const latest = upd.latest || {};
+    const installedMax = list.reduce((acc, r) => (engCmp(r.version, acc) > 0 ? r.version : acc), "0");
+    const newer = latest.version ? engCmp(latest.version, installedMax) > 0 : false;
+    $("#eng-upd-at").textContent = upd.checked_at ? `上次检查 ${upd.checked_at}` : "—";
+    if (upd.error) {
+      $("#eng-upd-text").textContent = upd.error;
+    } else if (!latest.version) {
+      $("#eng-upd-text").textContent = "还没有检查过更新。";
+    } else if (newer) {
+      $("#eng-upd-text").textContent =
+        `发现新版本 v${latest.version}（${(latest.published_at || "").slice(0, 10)}），当前最高 v${installedMax === "0" ? "未安装" : installedMax}。`;
+    } else {
+      $("#eng-upd-text").textContent = `已是最新版本 v${latest.version}。`;
+    }
+    $("#eng-download").hidden = !newer;
+    $("#eng-download").dataset.version = latest.version || "";
+    $("#eng-release").hidden = !latest.html_url;
+    $("#eng-release").dataset.url = latest.html_url || "";
+  }
+
+  function renderEngDownload() {
+    const dl = (store.engines || {}).download || {};
+    const wrap = $("#eng-dl-wrap");
+    const bar = $("#eng-dl-bar");
+    const text = $("#eng-dl-text");
+    const show = dl.running || dl.phase === "done" || dl.phase === "error";
+    wrap.hidden = !show;
+    text.hidden = !show;
+    const cancel = $("#eng-cancel");
+    if (cancel) cancel.hidden = !dl.running;
+    if (!show) return;
+    const pct = dl.total ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
+    bar.style.width = `${dl.running ? pct : 100}%`;
+    if (dl.phase === "download") {
+      const mb = (n) => (n / 1024 / 1024).toFixed(1);
+      text.textContent = `下载中 ${pct}% · ${mb(dl.done)} / ${mb(dl.total)} MB · ${mb(dl.speed)} MB/s`;
+    } else if (dl.phase === "install") {
+      text.textContent = "下载完成，正在解压安装…";
+    } else if (dl.phase === "done") {
+      text.textContent = dl.message || "已安装";
+    } else if (dl.phase === "error") {
+      text.textContent = dl.error || "下载失败";
+    }
+  }
+
+  async function pollEngDownload() {
+    const res = await api("/api/engines/download/status");
+    if (res.ok) {
+      store.engines = store.engines || {};
+      store.engines.download = res.download;
+      renderEngDownload();
+      if (!res.download.running) {
+        clearInterval(engPollTimer); engPollTimer = null;
+        if (res.download.phase === "done") { toast(res.download.message || "已安装"); await loadEngines(); }
+        else if (res.download.phase === "error") { toast(res.download.error || "下载失败", true); await loadEngines(); }
+      }
+    }
+  }
+
+  async function activateEngine(path) {
+    let res = await api("/api/engines/activate", { path });
+    if (!res.ok && /运行/.test(res.error || "")) {
+      if (!confirm("引擎正在运行。停止引擎并切换版本？")) return;
+      await api("/api/engine/stop", {});
+      await new Promise((r) => setTimeout(r, 1200));
+      res = await api("/api/engines/activate", { path });
+    }
+    toast(res.message || res.error, !res.ok);
+    if (res.ok) { await poll(); await loadEngines(); }
+  }
+
+  async function removeEngine(path, deleteFiles) {
+    const msg = deleteFiles
+      ? "删除这个引擎版本？文件会一起删掉，不能恢复。"
+      : "从列表里移除？文件会保留在磁盘上。";
+    if (!confirm(msg)) return;
+    const res = await api("/api/engines/remove", { path, delete_files: deleteFiles });
+    toast(res.message || res.error, !res.ok);
+    if (res.ok) await loadEngines();
+  }
+
+  async function checkEngineUpdate(force) {
+    const res = await api(`/api/engines/check?force=${force ? 1 : 0}`);
+    if (res.ok) {
+      store.engines = store.engines || {};
+      store.engines.update = res.update;
+      renderEngines();
+      toast(res.update.error || (res.update.latest ? `最新版本 v${res.update.latest.version}` : "已检查"),
+            Boolean(res.update.error));
+    } else {
+      toast(res.error || "检查失败", true);
+    }
+  }
+
+  function bindEngines() {
+    on("#eng-unhide", "click", async () => {
+      const res = await api("/api/engines/unhide", {});
+      toast(res.message || res.error, !res.ok);
+      if (res.ok) await loadEngines();
+    });
+    on("#eng-check", "click", () => checkEngineUpdate(true));
+    on("#eng-rescan", "click", async () => { await loadEngines(); toast("已重新检测"); });
+    on("#eng-open-cur", "click", async () => {
+      const active = (store.engines || {}).active || {};
+      if (!active.path) { toast("还没有选择引擎", true); return; }
+      await api("/api/engines/reveal", { path: active.path });
+    });
+    on("#eng-release", "click", () => {
+      const url = $("#eng-release").dataset.url;
+      if (url) window.open(url, "_blank");
+    });
+    on("#eng-cancel", "click", async () => {
+      const res = await api("/api/engines/download/cancel", {});
+      toast(res.message || res.error, !res.ok);
+    });
+    on("#eng-download", "click", async () => {
+      const version = $("#eng-download").dataset.version || "";
+      const res = await api("/api/engines/download", { version });
+      toast(res.message || res.error, !res.ok);
+      if (res.ok) {
+        if (engPollTimer) clearInterval(engPollTimer);
+        engPollTimer = setInterval(pollEngDownload, 900);
+        await pollEngDownload();
+      }
+    });
+    on("#eng-save", "click", async () => {
+      const settings = {
+        engine_root: $("#eng-root").value.trim(),
+        engine_mirror: $("#eng-mirror").value,
+        engine_auto_check: $("#eng-auto").value === "1",
+        engine_include_prerelease: $("#eng-pre").value === "1",
+      };
+      const res = await api("/api/settings", { settings });
+      toast(res.ok ? "已保存" : (res.error || "保存失败"), !res.ok);
+      if (res.ok) { store.settings = res.settings; await loadEngines(); }
+    });
+    on("#eng-import", "click", async () => {
+      const picked = await api("/api/models/pick", { mode: "file" });
+      if (!picked.ok || !picked.path) return;
+      const res = await api("/api/engines/import", { zip: picked.path });
+      toast(res.message || res.error, !res.ok);
+      if (res.ok) await loadEngines();
+    });
+  }
+
   function bind() {
     // 概览
     on("#ov-start", "click", async () => { await startEngine(); go("run"); });
@@ -1927,6 +2159,7 @@
 
     // 模型
     on("#md-import", "click", importModel);
+    bindEngines();
     on("#md-refresh", "click", loadModels);
     on("#md-path-add", "click", async () => {
       const path = $("#md-path").value.trim();
@@ -1982,6 +2215,7 @@
       });
     on("#plan-refresh", "click", loadRunPlan);
     on("#run-lan", "change", schedulePlan);
+    on("#top-engine", "click", () => go("engines"));
     on("#run-model", "change", () => {
       persistCurrentModel($("#run-model").value);
       schedulePlan();
