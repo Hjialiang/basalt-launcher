@@ -110,7 +110,6 @@ def scan(settings: dict) -> list:
             "sections": info["sections"],
             "error": info["error"],
             "mtime": info.get("mtime", 0),
-            "current": entry.get("path") == settings.get("last_model"),
         })
         out.append(row)
 

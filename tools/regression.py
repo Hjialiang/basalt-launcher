@@ -78,9 +78,11 @@ def main():
     entries = models.get("models") or []
     check("模型扫描有结果", len(entries) >= 1, f"{len(entries)} 个")
     if entries:
-        mid = entries[0].get("id")
-        status, data = req(LOCAL + "/api/models/select", op, "POST", {"id": mid})
-        check("POST /api/models/select", status == 200 and data.get("ok"), f"{status}")
+        check("模型列表不再带 current 字段", "current" not in entries[0], "已移除")
+        target = entries[0].get("path")
+        status, data = req(LOCAL + "/api/settings", op, "POST", {"settings": {"last_model": target}})
+        check("运行页选择即当前模型（写 last_model）",
+              status == 200 and data.get("settings", {}).get("last_model") == target, f"{status}")
         status, data = req(LOCAL + "/api/models/reveal", op, "POST", {"path": r"C:\definitely\missing.basalt"})
         check("POST /api/models/reveal 不存在 -> 404", status == 404, f"{status}")
 

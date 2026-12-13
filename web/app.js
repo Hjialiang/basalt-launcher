@@ -573,17 +573,16 @@
 
     store.models.forEach((row) => {
       const tr = document.createElement("tr");
-      const tags = [
-        row.valid ? `<span class="tag ok">v${row.version}</span>` : `<span class="tag bad">无效</span>`,
-        row.current ? `<span class="tag">当前</span>` : "",
-      ].join(" ");
+      const tags = row.valid
+        ? `<span class="tag ok">v${row.version}</span>`
+        : `<span class="tag bad">无效</span>`;
       tr.innerHTML = `
         <td><div class="name">${escapeHtml(row.name)}</div>${row.valid ? "" : `<div class="path" style="color:var(--fail)">${escapeHtml(row.error || "")}</div>`}</td>
         <td>${fmtBytes(row.size)}</td>
         <td>${tags}</td>
         <td><div class="path" title="${escapeHtml(row.path)}">${escapeHtml(row.path)}</div></td>
         <td class="right"><div class="row-actions">
-          <button class="mini" data-act="select" data-id="${row.id}">设为当前</button>
+          <button class="mini" data-act="use" data-id="${row.id}">在运行页使用</button>
           <button class="mini" data-act="reveal" data-path="${escapeHtml(row.path)}">打开位置</button>
           <button class="mini" data-act="remove" data-id="${row.id}">移除</button>
         </div></td>`;
@@ -593,10 +592,8 @@
     body.querySelectorAll("button[data-act]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const act = btn.dataset.act;
-        if (act === "select") {
-          const res = await api("/api/models/select", { id: btn.dataset.id });
-          toast(res.message || res.error, !res.ok);
-          await loadModels(); await poll();
+        if (act === "use") {
+          await useModel(btn.dataset.id);
         } else if (act === "reveal") {
           await api("/api/models/reveal", { path: btn.dataset.path });
         } else if (act === "remove") {
@@ -609,6 +606,29 @@
     });
     fillRunModelOptions();
     if (store.page === "settings") fillAutoModelSelect(store.settings.auto_model || "");
+  }
+
+  async function persistCurrentModel(path) {
+    if (!path) return;
+    const res = await api("/api/settings", { settings: { last_model: path } });
+    if (!res.ok) { toast(res.error || "切换模型失败", true); return; }
+    store.settings = res.settings;
+    renderHeader();
+  }
+
+  async function useModel(id) {
+    const m = store.models.find((x) => x.id === id);
+    if (!m) return;
+    go("run");
+    if (engineBusy()) {      // 运行中参数锁定，改了也不会保存
+      toast("模型运行中，停止后才能在运行页切换模型");
+      return;
+    }
+    const sel = $("#run-model");
+    if (sel) sel.value = m.path;
+    await persistCurrentModel(m.path);
+    schedulePlan();
+    toast(`已在运行页选择：${m.name}`);
   }
 
   async function importModel() {
@@ -668,9 +688,6 @@
       if (m.path === current) opt.selected = true;
       sel.appendChild(opt);
     });
-    if (current && !store.models.some((m) => m.path === current) === false) {
-      // 保持当前选中
-    }
   }
 
   function fillRun() {
@@ -1965,7 +1982,10 @@
       });
     on("#plan-refresh", "click", loadRunPlan);
     on("#run-lan", "change", schedulePlan);
-    on("#run-model", "change", schedulePlan);
+    on("#run-model", "change", () => {
+      persistCurrentModel($("#run-model").value);
+      schedulePlan();
+    });
 
     // 检测（现在是设置里的自检卡片）
     on("#dt-run", "click", loadDetect);

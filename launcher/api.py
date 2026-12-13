@@ -640,20 +640,6 @@ class Handler(BaseHTTPRequestHandler):
                         "error": "" if ok else message}, 200 if ok else 400)
             return
 
-        if path == "/api/models/select":
-            entry_id = str(body.get("id") or "")
-            entries = mod.scan(settings)
-            target = next((e for e in entries if e.get("id") == entry_id), None)
-            if not target:
-                self._json({"ok": False, "error": "找不到这个模型"}, 404)
-                return
-            merged = dict(settings)
-            merged["last_model"] = target["path"]
-            settings = cfg.save(merged)
-            self._json({"ok": True, "message": f"已设为当前模型：{target['name']}",
-                        "settings": public_settings(settings)})
-            return
-
         if path == "/api/models/reveal":
             target = str(body.get("path") or "").strip()
             if target and Path(target).exists():
