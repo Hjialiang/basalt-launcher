@@ -499,8 +499,10 @@ def _download_worker(settings: dict, version: str) -> None:
             return
         register(installed["path"], "download")
         _ACTIVE["resp"] = None
+        adopted = adopt_if_empty(settings, installed["path"])
         _set_state(running=False, phase="done", path=installed["path"],
-                   message=f"已安装 v{installed['version']}")
+                   message=(f"已安装 v{installed['version']}，并设为当前引擎" if adopted
+                            else f"已安装 v{installed['version']}"))
     except Exception as exc:      # noqa: BLE001
         _ACTIVE["resp"] = None
         for leftover in DOWNLOAD_DIR.glob("*.part"):
@@ -509,6 +511,31 @@ def _download_worker(settings: dict, version: str) -> None:
             _set_state(running=False, phase="cancelled", error="", message="已取消")
         else:
             _set_state(running=False, phase="error", error=f"下载失败：{exc}")
+
+
+def adopt_if_empty(settings: dict, installed_path: str | Path) -> bool:
+    """当前引擎目录为空或不存在时，把刚装好的引擎设为当前引擎。
+
+    load() 会自动探测（可能已经探测到刚装好的这个），但探测结果不会写回文件，
+    所以这里把最终结果落盘，保证下次启动、自检和「运行」页看到的是同一个路径。
+    """
+    try:
+        installed = Path(installed_path).expanduser().resolve()
+        current = str((settings or {}).get("engine_dir") or "").strip()
+        if current and Path(current).expanduser().is_dir():
+            return False
+        fresh = cfg.load()
+        effective = str(fresh.get("engine_dir") or "").strip()
+        if effective and Path(effective).expanduser().is_dir():
+            if Path(effective).expanduser().resolve() != installed:
+                return False
+            fresh["engine_dir"] = effective
+        else:
+            fresh["engine_dir"] = str(installed)
+        cfg.save(fresh)
+        return True
+    except Exception:      # noqa: BLE001
+        return False
 
 
 def _install_zip(zip_path: Path, version: str, settings: dict) -> dict | None:
@@ -551,4 +578,6 @@ def import_zip(settings: dict, zip_path: str) -> tuple[bool, str, dict | None]:
     if not installed:
         return False, "压缩包里没有找到可用的引擎", None
     register(installed["path"], "import")
-    return True, f"已安装 v{installed['version']}", installed
+    adopted = adopt_if_empty(settings, installed["path"])
+    suffix = "，并设为当前引擎" if adopted else ""
+    return True, f"已安装 v{installed['version']}{suffix}", installed

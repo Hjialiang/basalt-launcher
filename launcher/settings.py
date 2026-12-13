@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -96,17 +97,28 @@ def _write_json(path: Path, payload) -> None:
 
 
 
-def _auto_engine_dir() -> str:
-    """没填引擎目录时，找几个常见位置：启动器旁边、启动器里面。"""
-    candidates = [APP_DIR / "engine", APP_DIR / "basalt", APP_DIR.parent]
+def _version_key(name: str) -> tuple:
+    """basalt-v0.7.10 要排在 v0.7.9 前面，不能纯按字符串比。"""
+    nums = re.findall(r"\d+", name)
+    return tuple(int(n) for n in nums)
+
+
+def _auto_engine_dir(extra_roots: list[Path] | None = None) -> str:
+    """没填引擎目录时，找几个常见位置：自定义仓库、工作区 engines、启动器里面、启动器旁边。"""
+    candidates = list(extra_roots or []) + [
+        APP_DIR / "engines", APP_DIR / "engine", APP_DIR / "basalt",
+        APP_DIR.parent / "engines", APP_DIR.parent,
+    ]
     for base in candidates:
         if not base.is_dir():
             continue
-        for child in sorted(base.glob("basalt*"), reverse=True):
-            if (child / "bin" / "basalt.exe").is_file():
-                return str(child)
         if (base / "bin" / "basalt.exe").is_file():
             return str(base)
+        children = [c for c in base.glob("basalt*")
+                    if (c / "bin" / "basalt.exe").is_file()]
+        if children:
+            children.sort(key=lambda c: _version_key(c.name), reverse=True)
+            return str(children[0])
     return ""
 
 
@@ -130,8 +142,29 @@ def load() -> dict:
                 merged[k] = v
     if not isinstance(merged.get("models_dirs"), list) or not merged["models_dirs"]:
         merged["models_dirs"] = _auto_model_dirs()
-    if not merged.get("engine_dir"):
-        merged["engine_dir"] = _auto_engine_dir()
+    stored_engine = str(merged.get("engine_dir") or "").strip()
+    current_engine = stored_engine
+    try:
+        engine_ok = bool(current_engine) and Path(current_engine).expanduser().is_dir()
+    except OSError:
+        engine_ok = False
+    custom_root = str(merged.get("engine_root") or "").strip()
+    extra = []
+    if custom_root:
+        root_path = Path(custom_root).expanduser()
+        if not root_path.is_absolute():
+            root_path = APP_DIR / root_path
+        extra = [root_path]
+    if not engine_ok:
+        # 空着，或者指向一个已经不存在的路径（换了机器/删了目录）时重新探测
+        detected = _auto_engine_dir(extra)
+        merged["engine_dir"] = detected
+        if detected and stored_engine != detected:
+            # 探测结果写回文件，下次启动、自检、运行页看到的是同一个路径
+            try:
+                _write_json(SETTINGS_FILE, merged)
+            except OSError:
+                pass
     # 旧版本可能把默认仓库写成了绝对路径；清回空值，让它跟着启动器位置走
     stored_root = str(merged.get("engine_root") or "").strip()
     if stored_root:
