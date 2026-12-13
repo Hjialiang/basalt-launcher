@@ -1,7 +1,7 @@
-# winget 清单（singleton 安装包）。
+# winget 清单（singleton 安装包；发行包为 zip，安装时解压出 BasaltLauncher.exe）。
 #
 # 用法：
-#   1. 先发一个 Release（tag 形如 v0.1.0），拿到 exe 的下载地址
+#   1. 先发一个 Release（tag 形如 v0.2.2），拿到 zip 的下载地址
 #   2. 填下面三个占位符：
 #        0.1.0      0.1.0
 #        https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe          https://github.com/Hjialiang/basalt-launcher/releases/download/v0.1.0/BasaltLauncher.exe

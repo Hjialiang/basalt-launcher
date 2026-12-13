@@ -118,28 +118,31 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # 只起服务，�
 
 启动器把上面这些写进 `data\runs\<模型>.config.json`，再 `basalt.exe serve --config …`。
 
-## 打包发布（单文件 exe）
+## 打包发布（zip 发行包）
 
-不想让用户装 Python？打成自包含的单文件 exe：
+发行版是一个 zip 包，里面是自包含的单文件 exe，外加两个空目录：
 
 ```powershell
 python -m pip install pyinstaller
-powershell -ExecutionPolicy Bypass -File tools\build.ps1
-# 产物：dist\BasaltLauncher.exe（约 9 MB，内置 Python 运行时与 web/ 资源）
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
+# 产物：dist\BasaltLauncher-v<版本>-windows-x64.zip（约 9 MB）
 ```
 
-发布到工作区（只放 exe，不放源码）：
+压缩包结构：
+
+```
+BasaltLauncher\
+├─ BasaltLauncher.exe   单文件，双击即可运行
+├─ data\               空目录，运行时写入设置/日志/配置
+└─ engines\            空目录，引擎版本装在这里
+```
+
+只构建 exe、不打包：`tools\build.ps1`。
+
+要发布到本机的一个工作区目录（调试用）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Exe
-```
-
-发布形态的工作区就是：
-
-```
-BasaltLauncher.exe     单文件，双击即可运行
-data\                 设置、日志、运行配置、Edge 配置（首次运行自动生成）
-README.md  README.en.md  LICENSE  requirements.txt  allow-firewall.ps1  start.bat
 ```
 
 几点说明：
@@ -150,14 +153,14 @@ README.md  README.en.md  LICENSE  requirements.txt  allow-firewall.ps1  start.ba
 
 ## 发布校验（本程序未做代码签名）
 
-发行版是**未签名**的自包含单文件 exe。Windows SmartScreen 对没有下载声誉的新程序会提示「未知发布者」，选「仍要运行」即可；这不是签名缺失导致的错误，而是新包的正常表现。
+发行版是**未签名**的自包含单文件 exe（在 zip 包里）。Windows SmartScreen 对没有下载声誉的新程序会提示「未知发布者」，选「仍要运行」即可；这不是签名缺失导致的错误，而是新包的正常表现。
 
 想确认下载的文件完整、且确实来自本仓库的构建，可以这样校验：
 
 **1. 对比 SHA256**
 
 ```powershell
-Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
+Get-FileHash .\BasaltLauncher-v<版本>-windows-x64.zip -Algorithm SHA256
 ```
 
 与 Release 附件里的 `SHA256SUMS.txt` 对照，两者必须一致。
@@ -165,7 +168,7 @@ Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
 **2. 验证构建来源（GitHub 构建溯源）**
 
 ```bash
-gh attestation verify BasaltLauncher.exe --repo Hjialiang/basalt-launcher
+gh attestation verify BasaltLauncher-v<版本>-windows-x64.zip --repo Hjialiang/basalt-launcher
 ```
 
 **3. 自己从源码构建**（最彻底）

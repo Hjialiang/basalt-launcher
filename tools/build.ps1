@@ -7,7 +7,8 @@
 # The exe bundles the Python runtime and the web/ assets; the engine still needs
 # its own Python with numpy/jinja2/... (reported by Settings -> self-check).
 param(
-    [switch]$Console   # build with a console window (useful for debugging)
+    [switch]$Console,   # build with a console window (useful for debugging)
+    [switch]$Package    # also produce dist\BasaltLauncher-v<version>-windows-x64.zip
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +43,10 @@ try {
     if (-not (Test-Path $exe)) { throw "expected $exe" }
     $size = (Get-Item $exe).Length / 1MB
     Write-Host ('built: {0} ({1:N1} MB)' -f $exe, $size)
+
+    if ($Package) {
+        & (Join-Path $PSScriptRoot 'package.ps1') -Exe $exe
+    }
 } finally {
     Pop-Location
 }
