@@ -671,5 +671,13 @@
   "同时删除引擎文件": "Also delete engine files",
   "删除文件并移除": "Delete files & remove",
   "文件删除后不能恢复，请确认没有在用这个版本。": "Deleted files cannot be recovered. Make sure this version is not in use.",
-  "当前引擎不能移除，先切换到别的版本": "The active engine cannot be removed; switch to another version first."
+  "当前引擎不能移除，先切换到别的版本": "The active engine cannot be removed; switch to another version first.",
+  "引擎仓库": "Engine repository",
+  "所有下载的引擎版本都装到这里，可以放在任意磁盘，方便自己手动拷贝。": "Downloaded engine versions go here. Any disk works; easy to copy by hand.",
+  "恢复默认": "Reset to default",
+  "改动即时保存；引擎仓库在「设置 → 引擎仓库」里改。": "Changes save instantly. The engine repository lives in Settings → Engine repository.",
+  "正在取消…": "Cancelling…",
+  "已取消，可重新下载": "Cancelled; you can download again",
+  "已取消": "Cancelled",
+  "已保存引擎仓库": "Engine repository saved"
 }

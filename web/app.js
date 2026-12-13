@@ -1672,6 +1672,10 @@
     $("#st-autostart-hidden").disabled = !s.autostart;
     $("#st-web-lan").checked = !!s.web_lan;
     $("#st-web-token").value = s.web_token || "";
+    const engRootInput = $("#st-engine-root");
+    if (engRootInput && !engRootInput.matches(":focus")) engRootInput.value = s.engine_root || "";
+    const engRootHint = $("#st-eng-root-hint");
+    if (engRootHint) engRootHint.textContent = s.engine_root || "默认（启动器目录\\engines）";
     $("#st-model-source").value = s.model_source || "huggingface";
     $("#st-ms-token").value = s.modelscope_token || "";
     $("#st-src-state").textContent = (s.model_source === "modelscope" ? "魔搭" : "HuggingFace")
@@ -1869,7 +1873,6 @@
       });
     });
 
-    $("#eng-root").value = d.root || "";
     const mirror = $("#eng-mirror");
     if (mirror && !mirror.options.length) {
       (d.mirrors || []).forEach((m) => {
@@ -1908,21 +1911,26 @@
     const wrap = $("#eng-dl-wrap");
     const bar = $("#eng-dl-bar");
     const text = $("#eng-dl-text");
-    const show = dl.running || dl.phase === "done" || dl.phase === "error";
+    const show = dl.running || ["done", "error", "cancelled"].includes(dl.phase);
     wrap.hidden = !show;
     text.hidden = !show;
     const cancel = $("#eng-cancel");
-    if (cancel) cancel.hidden = !dl.running;
+    if (cancel) { cancel.hidden = !dl.running; cancel.disabled = dl.phase === "cancelling"; }
     if (!show) return;
     const pct = dl.total ? Math.min(100, Math.round((dl.done / dl.total) * 100)) : 0;
     bar.style.width = `${dl.running ? pct : 100}%`;
-    if (dl.phase === "download") {
+    if (dl.phase === "cancelling") {
+      text.textContent = "正在取消…";
+      bar.style.width = `${pct}%`;
+    } else if (dl.phase === "download") {
       const mb = (n) => (n / 1024 / 1024).toFixed(1);
       text.textContent = `下载中 ${pct}% · ${mb(dl.done)} / ${mb(dl.total)} MB · ${mb(dl.speed)} MB/s`;
     } else if (dl.phase === "install") {
       text.textContent = "下载完成，正在解压安装…";
     } else if (dl.phase === "done") {
       text.textContent = dl.message || "已安装";
+    } else if (dl.phase === "cancelled") {
+      text.textContent = "已取消，可重新下载";
     } else if (dl.phase === "error") {
       text.textContent = dl.error || "下载失败";
     }
@@ -1937,6 +1945,7 @@
       if (!res.download.running) {
         clearInterval(engPollTimer); engPollTimer = null;
         if (res.download.phase === "done") { toast(res.download.message || "已安装"); await loadEngines(); }
+        else if (res.download.phase === "cancelled") { toast("已取消"); await loadEngines(); }
         else if (res.download.phase === "error") { toast(res.download.error || "下载失败", true); await loadEngines(); }
       }
     }
@@ -2039,6 +2048,10 @@
       if (url) window.open(url, "_blank");
     });
     on("#eng-cancel", "click", async () => {
+      const btn = $("#eng-cancel");
+      if (btn) { btn.disabled = true; }
+      const text = $("#eng-dl-text");
+      if (text) text.textContent = "正在取消…";
       const res = await api("/api/engines/download/cancel", {});
       toast(res.message || res.error, !res.ok);
     });
@@ -2052,16 +2065,20 @@
         await pollEngDownload();
       }
     });
-    on("#eng-save", "click", async () => {
+    // 更新卡片里的选项改动即保存
+    const saveEngSettings = async () => {
       const settings = {
-        engine_root: $("#eng-root").value.trim(),
         engine_mirror: $("#eng-mirror").value,
         engine_auto_check: $("#eng-auto").value === "1",
         engine_include_prerelease: $("#eng-pre").value === "1",
       };
       const res = await api("/api/settings", { settings });
-      toast(res.ok ? "已保存" : (res.error || "保存失败"), !res.ok);
-      if (res.ok) { store.settings = res.settings; await loadEngines(); }
+      if (!res.ok) { toast(res.error || "保存失败", true); return; }
+      store.settings = res.settings;
+      toast("已保存");
+    };
+    ["#eng-mirror", "#eng-auto", "#eng-pre"].forEach((sel) => {
+      on(sel, "change", saveEngSettings);
     });
     on("#eng-import", "click", async () => {
       const picked = await api("/api/models/pick", { mode: "file" });
@@ -2080,6 +2097,27 @@
     // 热门模型（来源在设置里选）
     on("#hot-refresh", "click", () => { loadHot(true); toast("正在刷新榜单…"); });
     on("#hot-source-btn", "click", () => { go("settings"); });
+    on("#st-engine-root", "change", async () => {
+      const value = $("#st-engine-root").value.trim();
+      const res = await api("/api/settings", { settings: { engine_root: value } });
+      toast(res.ok ? "已保存引擎仓库" : (res.error || "保存失败"), !res.ok);
+      if (res.ok) {
+        store.settings = res.settings;
+        const hint = $("#st-eng-root-hint");
+        if (hint) hint.textContent = value || "默认（启动器目录\\engines）";
+      }
+    });
+    on("#st-engine-root-reset", "click", async () => {
+      $("#st-engine-root").value = "";
+      const res = await api("/api/settings", { settings: { engine_root: "" } });
+      toast(res.ok ? "已恢复默认引擎仓库" : (res.error || "保存失败"), !res.ok);
+      if (res.ok) {
+        store.settings = res.settings;
+        const hint = $("#st-eng-root-hint");
+        if (hint) hint.textContent = "默认（启动器目录\\engines）";
+      }
+    });
+
     on("#st-src-save", "click", async () => {
       const settings = {
         model_source: $("#st-model-source").value,

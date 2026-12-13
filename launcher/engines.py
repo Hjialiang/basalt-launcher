@@ -39,6 +39,7 @@ STATE: dict = {
     "speed": 0.0, "error": "", "message": "", "path": "", "cancel": False,
 }
 _LOCK = threading.Lock()
+_ACTIVE: dict = {"resp": None}
 
 
 def version_tuple(text: str) -> tuple[int, int, int]:
@@ -394,6 +395,13 @@ def cancel_download() -> tuple[bool, str]:
         if not STATE["running"]:
             return False, "没有正在进行的下载"
         STATE["cancel"] = True
+        STATE["phase"] = "cancelling"
+        resp = _ACTIVE.get("resp")
+    try:
+        if resp is not None:
+            resp.close()
+    except Exception:      # noqa: BLE001
+        pass
     return True, "正在取消"
 
 
@@ -421,6 +429,8 @@ def _set_state(**kwargs) -> None:
 def _download_worker(settings: dict, version: str) -> None:
     try:
         cache = check_update(settings)
+        if STATE.get("cancel"):
+            raise RuntimeError("已取消")
         latest = cache.get("latest") or {}
         if not version:
             version = latest.get("version") or ""
@@ -468,12 +478,17 @@ def _download_worker(settings: dict, version: str) -> None:
             _set_state(running=False, phase="error", error="解压后校验失败")
             return
         register(installed["path"], "download")
+        _ACTIVE["resp"] = None
         _set_state(running=False, phase="done", path=installed["path"],
                    message=f"已安装 v{installed['version']}")
     except Exception as exc:      # noqa: BLE001
+        _ACTIVE["resp"] = None
         for leftover in DOWNLOAD_DIR.glob("*.part"):
             leftover.unlink(missing_ok=True)
-        _set_state(running=False, phase="error", error=f"下载失败：{exc}")
+        if STATE.get("cancel") or "已取消" in str(exc):
+            _set_state(running=False, phase="cancelled", error="", message="已取消")
+        else:
+            _set_state(running=False, phase="error", error=f"下载失败：{exc}")
 
 
 def _install_zip(zip_path: Path, version: str, settings: dict) -> dict | None:

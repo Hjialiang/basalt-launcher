@@ -226,10 +226,6 @@
             <button class="btn small ghost" id="eng-release" hidden>打开发布页</button>
           </div>
           <div class="field-row" style="margin-top:14px">
-            <label class="field" style="flex:2 1 320px">
-              <span>引擎仓库（所有版本都放这里）</span>
-              <input class="input" id="eng-root" placeholder="默认：启动器目录\engines">
-            </label>
             <label class="field">
               <span>下载镜像</span>
               <select id="eng-mirror" class="select"></select>
@@ -249,10 +245,7 @@
               </select>
             </label>
           </div>
-          <div class="row" style="margin-top:10px">
-            <button class="btn small" id="eng-save">保存设置</button>
-            <span class="hint" id="eng-root-note"></span>
-          </div>
+          <p class="note">改动即时保存；引擎仓库在「设置 → 引擎仓库」里改。</p>
         </div>
 
         <div class="card">
@@ -685,6 +678,15 @@
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span>引擎仓库</span><span class="hint" id="st-eng-root-hint">—</span></div>
+          <p class="note">所有下载的引擎版本都装到这里，可以放在任意磁盘，方便自己手动拷贝。</p>
+          <div class="row">
+            <input class="input grow" id="st-engine-root" placeholder="默认：启动器目录\engines">
+            <button class="btn small ghost" id="st-engine-root-reset">恢复默认</button>
           </div>
         </div>
 
