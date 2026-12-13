@@ -529,6 +529,7 @@ html[data-i18n-pending] body{visibility:hidden}
 @media (max-width: 860px){ .side-quick{display:none} }
 
 /* 移除引擎确认弹窗 */
+.modal-mask[hidden]{display:none !important}
 .modal-mask{position:fixed;inset:0;background:rgba(4,8,16,.55);display:flex;align-items:center;justify-content:center;z-index:80;padding:20px}
 .modal{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.38);width:min(540px,94vw);padding:20px 22px}
 .modal-title{font-size:15px;font-weight:600;margin-bottom:8px}

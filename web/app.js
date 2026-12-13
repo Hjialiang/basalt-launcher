@@ -2003,18 +2003,24 @@
   }
 
   function bindEngines() {
-    on("#eng-modal-cancel", "click", closeRemoveDialog);
-    on("#eng-modal", "click", (ev) => { if (ev.target.id === "eng-modal") closeRemoveDialog(); });
-    on("#eng-modal-ok", "click", confirmRemoveEngine);
-    on("#eng-modal-del", "change", () => {
-      const del = $("#eng-modal-del");
-      const ok = $("#eng-modal-ok");
-      $("#eng-modal-warn").hidden = !del.checked;
-      ok.textContent = del.checked ? "删除文件并移除" : "移除";
-      ok.className = del.checked ? "btn primary" : "btn primary";
+    // 委托到 document：即使绑定时机早于元素解析也不会失效
+    document.addEventListener("click", (ev) => {
+      const t = ev.target;
+      if (!(t instanceof Element)) return;
+      if (t.closest("#eng-modal-cancel")) { ev.preventDefault(); closeRemoveDialog(); return; }
+      if (t.closest("#eng-modal-ok")) { ev.preventDefault(); confirmRemoveEngine(); return; }
+      if (t.id === "eng-modal") { closeRemoveDialog(); }
+    });
+    document.addEventListener("change", (ev) => {
+      if (ev.target && ev.target.id === "eng-modal-del") {
+        const del = $("#eng-modal-del");
+        $("#eng-modal-warn").hidden = !del.checked;
+        $("#eng-modal-ok").textContent = del.checked ? "删除文件并移除" : "移除";
+      }
     });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && !$("#eng-modal").hidden) closeRemoveDialog();
+      const modal = $("#eng-modal");
+      if (ev.key === "Escape" && modal && !modal.hidden) closeRemoveDialog();
     });
     on("#eng-unhide", "click", async () => {
       const res = await api("/api/engines/unhide", {});
