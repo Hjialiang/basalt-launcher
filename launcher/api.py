@@ -59,16 +59,16 @@ mode = sys.argv[1]
 root = tk.Tk()
 root.withdraw()
 root.attributes('-topmost', True)
-if mode == 'file':
-    p = filedialog.askopenfilename(
-        parent=root, title='选择 Basalt 模型文件',
-        filetypes=[('Basalt 模型', '*.basalt'), ('所有文件', '*.*')])
+if mode == 'dir':
+    p = filedialog.askdirectory(parent=root, title='选择文件夹')
 elif mode == 'zip':
     p = filedialog.askopenfilename(
         parent=root, title='选择引擎安装包',
         filetypes=[('Zip 压缩包', '*.zip'), ('所有文件', '*.*')])
 else:
-    p = filedialog.askdirectory(parent=root, title='选择文件夹')
+    p = filedialog.askopenfilename(
+        parent=root, title='选择 Basalt 模型文件',
+        filetypes=[('Basalt 模型', '*.basalt'), ('所有文件', '*.*')])
 root.destroy()
 print(json.dumps({'path': p or ''}))
 """
@@ -141,13 +141,26 @@ def model_meta(settings: dict) -> dict:
 
 POWERSHELL_DIALOG = r"""
 Add-Type -AssemblyName System.Windows.Forms | Out-Null
-if ($env:BASALT_PICK_MODE -eq 'file') {
-    $d = New-Object System.Windows.Forms.OpenFileDialog
-    $d.Title = 'Select Basalt model'
-    $d.Filter = 'Basalt model (*.basalt)|*.basalt|All files (*.*)|*.*'
-} else {
+$mode = $env:BASALT_PICK_MODE
+if ($mode -eq 'dir') {
     $d = New-Object System.Windows.Forms.FolderBrowserDialog
     $d.Description = 'Select folder'
+    $kind = 'dir'
+} else {
+    $d = New-Object System.Windows.Forms.OpenFileDialog
+    if ($mode -eq 'zip') {
+        $d.Title = 'Select engine package'
+        $d.Filter = 'Zip archive (*.zip)|*.zip|All files (*.*)|*.*'
+    } else {
+        $d.Title = 'Select Basalt model'
+        $d.Filter = 'Basalt model (*.basalt)|*.basalt|All files (*.*)|*.*'
+    }
+    $kind = 'file'
+}
+if ($env:BASALT_PICK_TEST -eq '1') {
+    Write-Output ("KIND=" + $kind)
+    if ($kind -eq 'file') { Write-Output ("FILTER=" + $d.Filter); Write-Output ("TITLE=" + $d.Title) }
+    exit
 }
 if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     if ($d.FileName) { Write-Output $d.FileName } elseif ($d.SelectedPath) { Write-Output $d.SelectedPath }
