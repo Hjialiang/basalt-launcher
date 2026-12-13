@@ -666,5 +666,10 @@
   "还没有检查过更新。": "No update check yet.",
   "设为当前": "Set active",
   "打开目录": "Open folder",
-  "最新": "Latest"
+  "最新": "Latest",
+  "移除引擎": "Remove engine",
+  "同时删除引擎文件": "Also delete engine files",
+  "删除文件并移除": "Delete files & remove",
+  "文件删除后不能恢复，请确认没有在用这个版本。": "Deleted files cannot be recovered. Make sure this version is not in use.",
+  "当前引擎不能移除，先切换到别的版本": "The active engine cannot be removed; switch to another version first."
 }

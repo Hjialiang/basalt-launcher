@@ -1856,7 +1856,7 @@
         <td class="right"><div class="row-actions">
           ${row.active ? "" : `<button class="mini" data-act="activate" data-path="${escapeHtml(row.path)}">设为当前</button>`}
           <button class="mini" data-act="reveal" data-path="${escapeHtml(row.path)}">打开目录</button>
-          <button class="mini" data-act="remove" data-path="${escapeHtml(row.path)}" data-delete="${canDelete ? "1" : "0"}">${canDelete ? "删除" : "移除"}</button>
+          <button class="mini" data-act="remove" data-path="${escapeHtml(row.path)}">移除</button>
         </div></td>`;
       body.appendChild(tr);
     });
@@ -1865,7 +1865,7 @@
         const act = btn.dataset.act;
         if (act === "activate") { await activateEngine(btn.dataset.path); }
         else if (act === "reveal") { await api("/api/engines/reveal", { path: btn.dataset.path }); }
-        else if (act === "remove") { await removeEngine(btn.dataset.path, btn.dataset.delete === "1"); }
+        else if (act === "remove") { openRemoveDialog(btn.dataset.path); }
       });
     });
 
@@ -1954,11 +1954,36 @@
     if (res.ok) { await poll(); await loadEngines(); }
   }
 
-  async function removeEngine(path, deleteFiles) {
-    const msg = deleteFiles
-      ? "删除这个引擎版本？文件会一起删掉，不能恢复。"
-      : "从列表里移除？文件会保留在磁盘上。";
-    if (!confirm(msg)) return;
+  function openRemoveDialog(path) {
+    const row = ((store.engines || {}).engines || []).find((e) => e.path === path);
+    if (!row) return;
+    if (row.active) { toast("当前引擎不能移除，先切换到别的版本", true); return; }
+    const modal = $("#eng-modal");
+    modal.dataset.path = path;
+    $("#eng-modal-title").textContent = `移除引擎 v${row.version}`;
+    $("#eng-modal-text").textContent = row.path;
+    const del = $("#eng-modal-del");
+    del.checked = false;
+    $("#eng-modal-del-label").textContent =
+      `同时删除引擎文件${row.size_mb ? `（${row.size_mb} MB）` : ""}`;
+    $("#eng-modal-warn").hidden = true;
+    const ok = $("#eng-modal-ok");
+    ok.textContent = "移除";
+    ok.className = "btn primary";
+    modal.hidden = false;
+    del.focus();
+  }
+
+  function closeRemoveDialog() {
+    const modal = $("#eng-modal");
+    if (modal) modal.hidden = true;
+  }
+
+  async function confirmRemoveEngine() {
+    const modal = $("#eng-modal");
+    const path = modal.dataset.path || "";
+    const deleteFiles = $("#eng-modal-del").checked;
+    closeRemoveDialog();
     const res = await api("/api/engines/remove", { path, delete_files: deleteFiles });
     toast(res.message || res.error, !res.ok);
     if (res.ok) await loadEngines();
@@ -1978,6 +2003,19 @@
   }
 
   function bindEngines() {
+    on("#eng-modal-cancel", "click", closeRemoveDialog);
+    on("#eng-modal", "click", (ev) => { if (ev.target.id === "eng-modal") closeRemoveDialog(); });
+    on("#eng-modal-ok", "click", confirmRemoveEngine);
+    on("#eng-modal-del", "change", () => {
+      const del = $("#eng-modal-del");
+      const ok = $("#eng-modal-ok");
+      $("#eng-modal-warn").hidden = !del.checked;
+      ok.textContent = del.checked ? "删除文件并移除" : "移除";
+      ok.className = del.checked ? "btn primary" : "btn primary";
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && !$("#eng-modal").hidden) closeRemoveDialog();
+    });
     on("#eng-unhide", "click", async () => {
       const res = await api("/api/engines/unhide", {});
       toast(res.message || res.error, !res.ok);

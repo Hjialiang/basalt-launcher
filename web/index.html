@@ -769,5 +769,21 @@
 
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+
+  <div class="modal-mask" id="eng-modal" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-title" id="eng-modal-title">移除引擎</div>
+      <div class="modal-text" id="eng-modal-text"></div>
+      <label class="modal-check">
+        <input type="checkbox" id="eng-modal-del">
+        <span id="eng-modal-del-label">同时删除引擎文件</span>
+      </label>
+      <div class="modal-warn" id="eng-modal-warn" hidden>文件删除后不能恢复，请确认没有在用这个版本。</div>
+      <div class="modal-actions">
+        <button class="btn ghost" id="eng-modal-cancel">取消</button>
+        <button class="btn primary" id="eng-modal-ok">移除</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
