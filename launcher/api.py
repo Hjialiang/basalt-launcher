@@ -696,12 +696,12 @@ class Handler(BaseHTTPRequestHandler):
             if not target:
                 self._json({"ok": False, "error": "没有指定引擎路径"}, 400)
                 return
-            if eng.manager.running():
-                self._json({"ok": False, "error": "引擎正在运行，请先停止再切换"}, 409)
-                return
             ok, message = engm.activate(settings, target)
             if not ok:
                 self._json({"ok": False, "error": message}, 400)
+                return
+            if eng.manager.running():
+                self._json({"ok": False, "error": "引擎正在运行，请先停止再切换"}, 409)
                 return
             merged = dict(settings)
             merged["engine_dir"] = target

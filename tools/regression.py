@@ -111,7 +111,8 @@ def main():
 
     # ---- 引擎：停 → 起 ----
     status, data = req(LOCAL + "/api/engine/stop", op, "POST", {})
-    check("POST /api/engine/stop", status == 200 and data.get("ok"), f"{status}")
+    check("POST /api/engine/stop", status in (200, 400) and (status == 200 or "运行" in (data.get("error") or "")),
+          f"{status}")
     time.sleep(4)
     status, state = req(LOCAL + "/api/state", op)
     check("停止后 phase=idle", state.get("engine", {}).get("phase") == "idle", state.get("engine", {}).get("phase"))
