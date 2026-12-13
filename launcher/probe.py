@@ -90,7 +90,8 @@ def avx512() -> bool | None:
 
 def cuda_info() -> dict:
     """CUDA 环境：驱动自带的 CUDA 版本、工具包版本、运行时 DLL。"""
-    result = {"driver_cuda": "", "driver": "", "toolkit": "", "runtime_dll": False}
+    result = {"driver_cuda": "", "driver": "", "toolkit": "", "runtime_dll": False,
+              "cublas": False, "cublas_dir": ""}
     code, out = _run(["nvidia-smi"], timeout=10)
     if code == 0:
         # 驱动版本行有两种写法：CUDA Version: 13.5 / CUDA UMD Version: 13.5
@@ -107,11 +108,23 @@ def cuda_info() -> dict:
             result["toolkit"] = match.group(1)
     dll = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "nvcuda.dll"
     result["runtime_dll"] = dll.exists()
+    try:
+        from . import fixers
+        found = fixers.find_cublas_dir()
+        result["cublas"] = bool(found)
+        result["cublas_dir"] = str(found) if found else ""
+    except Exception:      # noqa: BLE001
+        result["cublas"] = False
+        result["cublas_dir"] = ""
     return result
 
 
-def _item(key: str, title: str, status: str, detail: str, hint: str = "") -> dict:
-    return {"key": key, "title": title, "status": status, "detail": detail, "hint": hint}
+def _item(key: str, title: str, status: str, detail: str, hint: str = "",
+          action: dict | None = None) -> dict:
+    item = {"key": key, "title": title, "status": status, "detail": detail, "hint": hint}
+    if action:
+        item["action"] = action
+    return item
 
 
 def scan_paths(settings: dict) -> list:
@@ -239,7 +252,8 @@ def detect(settings: dict, model_path: str = "") -> dict:
                            "" if code == 0 else "在「设置」里指向 basalt-v*-windows-x64 目录"))
     else:
         items.append(_item("engine", "推理引擎", "fail", f"找不到 {exe}",
-                           "在「设置」里选择 Basalt 解压目录（含 bin\\basalt.exe）"))
+                           "在「设置」里选择 Basalt 解压目录（含 bin\\basalt.exe）",
+                           {"kind": "page", "page": "engines", "label": "去引擎管理安装"}))
 
     # 2 Python（服务端用，自动探测）
     from . import pyenv
@@ -251,11 +265,13 @@ def detect(settings: dict, model_path: str = "") -> dict:
         else:
             items.append(_item("python", "引擎依赖 · Python", "fail",
                                f"{detail} · 缺依赖：{info.get('missing', '未知')}",
-                               f"用这个 Python 执行一次：{info['path']} -m pip install -r 引擎目录\\requirements.txt"))
+                               f"用这个 Python 执行一次：{info['path']} -m pip install -r 引擎目录\\requirements.txt",
+                               {"kind": "fix", "target": "python", "label": "一键安装/修复"}))
     else:
         items.append(_item("python", "引擎依赖 · Python", "fail",
                            "没有找到可用的 Python",
-                           "安装 Python 3.12+ 并装好引擎目录下的 requirements.txt"))
+                           "安装 Python 3.12+ 并装好引擎目录下的 requirements.txt",
+                           {"kind": "fix", "target": "python", "label": "一键安装/修复"}))
 
     # 3 显卡
     if gpus:
@@ -281,14 +297,22 @@ def detect(settings: dict, model_path: str = "") -> dict:
         else:
             detail += " · 没装 nvcc（引擎自带运行时，不影响）"
         detail += " · nvcuda.dll 存在" if cuda["runtime_dll"] else " · 缺 nvcuda.dll"
-        if major >= 13:
-            items.append(_item("cuda", "CUDA 环境", "ok", detail))
+        if cuda.get("cublas"):
+            detail += " · cuBLAS 已就绪"
+            if major >= 13:
+                items.append(_item("cuda", "CUDA 环境", "ok", detail))
+            else:
+                items.append(_item("cuda", "CUDA 环境", "warn", detail,
+                                   "Basalt 需要 CUDA 13；升级 NVIDIA 驱动到 580+ 即可"))
         else:
-            items.append(_item("cuda", "CUDA 环境", "warn", detail,
-                               "Basalt 需要 CUDA 13；升级 NVIDIA 驱动到 580+ 即可"))
+            detail += " · 没找到 cublas64_13.dll（引擎会启动失败）"
+            items.append(_item("cuda", "CUDA 环境", "warn" if major >= 13 else "fail", detail,
+                               "点右侧按钮安装 CUDA 13 运行库，或把 cuBLAS 所在目录加入 PATH",
+                               {"kind": "fix", "target": "cuda", "label": "一键安装/修复"}))
     else:
         items.append(_item("cuda", "CUDA 环境", "fail", "nvidia-smi 没有报告 CUDA 版本",
-                           "先安装/升级 NVIDIA 驱动"))
+                           "先安装/升级 NVIDIA 驱动",
+                           {"kind": "fix", "target": "cuda", "label": "一键安装/修复"}))
 
     # 4 内存 / 显存 与模型体积
     vram_total = sum(g["vram_total_mib"] for g in gpus) * 1024 * 1024

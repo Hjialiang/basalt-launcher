@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import engine as eng
 from . import engines as engm
+from . import fixers
 from . import __version__ as LAUNCHER_VERSION
 from . import hub
 from . import models as mod
@@ -426,6 +427,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/models":
             self._json({"ok": True, "models": mod.scan(settings), "settings": settings})
             return
+        if path == "/api/fix/status":
+            self._json({"ok": True, **fixers.status()})
+            return
         if path == "/api/engines":
             self._json({
                 "ok": True,
@@ -535,6 +539,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         body = self._body()
         settings = cfg.load()
+
+        if path == "/api/fix/run":
+            target = str(body.get("target") or "").strip()
+            ok, message = fixers.start(target, settings)
+            self._json({"ok": ok, "message": message, "error": "" if ok else message},
+                       200 if ok else 409)
+            return
 
         if path == "/api/login":
             current = cfg.load()

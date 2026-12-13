@@ -679,5 +679,11 @@
   "正在取消…": "Cancelling…",
   "已取消，可重新下载": "Cancelled; you can download again",
   "已取消": "Cancelled",
-  "已保存引擎仓库": "Engine repository saved"
+  "已保存引擎仓库": "Engine repository saved",
+  "去引擎管理安装": "Install in Engines",
+  "一键安装/修复": "Install / repair",
+  "正在修复…": "Repairing…",
+  "修复完成": "Repair complete",
+  "修复失败": "Repair failed",
+  "安装 CUDA 13 工具包约 3 GB，可能需要几分钟，继续？": "Install the CUDA 13 toolkit (~3 GB, takes a while)?"
 }

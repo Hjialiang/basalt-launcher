@@ -1,0 +1,237 @@
+"""自检卡片的一键修复：Python 依赖 / CUDA 运行库。"""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from . import pyenv
+from . import settings as cfg
+
+STATE: dict = {
+    "running": False, "target": "", "phase": "idle", "log": [], "error": "", "done": False,
+}
+_LOCK = threading.Lock()
+CUDA_ROOT = Path(r"C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA")
+CUDA_DLLS = ("cublas64_13.dll", "cublasLt64_13.dll")
+
+
+def status() -> dict:
+    with _LOCK:
+        return {**STATE, "log": list(STATE["log"])}
+
+
+def _log(msg: str) -> None:
+    with _LOCK:
+        STATE["log"].append(time.strftime("%H:%M:%S ") + msg)
+        STATE["log"] = STATE["log"][-60:]
+    print("[fix]", msg, flush=True)
+
+
+def _set(**kwargs) -> None:
+    with _LOCK:
+        STATE.update(kwargs)
+
+
+def start(target: str, settings: dict) -> tuple[bool, str]:
+    with _LOCK:
+        if STATE["running"]:
+            return False, "已有修复任务在运行"
+        STATE.update(running=True, target=target, phase="start", log=[], error="", done=False)
+    threading.Thread(target=_worker, args=(target, dict(settings or {})), daemon=True).start()
+    return True, "已开始"
+
+
+def _worker(target: str, settings: dict) -> None:
+    try:
+        if target == "python":
+            _fix_python(settings)
+        elif target == "cuda":
+            _fix_cuda(settings)
+        else:
+            raise RuntimeError("未知的修复项")
+        _set(running=False, phase="done", done=True)
+    except Exception as exc:      # noqa: BLE001
+        _log(f"失败：{exc}")
+        _set(running=False, phase="error", done=True, error=str(exc))
+
+
+def _run(cmd: list[str], timeout: float) -> tuple[int, str]:
+    flags = 0x08000000 if os.name == "nt" else 0
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout, creationflags=flags)
+        return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+    except Exception as exc:      # noqa: BLE001
+        return 1, str(exc)
+
+
+def _has_winget() -> bool:
+    return bool(shutil.which("winget"))
+
+
+def _winget_install(package: str, timeout: float) -> tuple[int, str]:
+    return _run(["winget", "install", "--id", package, "-e", "--silent",
+                 "--accept-package-agreements", "--accept-source-agreements",
+                 "--disable-interactivity"], timeout)
+
+
+def _tail(text: str, limit: int = 1200) -> str:
+    text = (text or "").strip()
+    return text[-limit:]
+
+
+# ---------------- CUDA ----------------
+def find_cublas_dir() -> Path | None:
+    """找一个同时有 cublas64_13.dll / cublasLt64_13.dll 的目录。"""
+    candidates: list[Path] = []
+    env = os.environ.get("CUDA_PATH")
+    if env:
+        candidates += [Path(env) / "bin" / "x64", Path(env) / "bin"]
+    if CUDA_ROOT.is_dir():
+        for ver in sorted(CUDA_ROOT.glob("v13*"), reverse=True):
+            candidates += [ver / "bin" / "x64", ver / "bin"]
+    for part in (os.environ.get("PATH") or "").split(os.pathsep):
+        if part:
+            candidates.append(Path(part))
+    for d in candidates:
+        try:
+            if all((d / name).is_file() for name in CUDA_DLLS):
+                return d
+        except OSError:
+            continue
+    return None
+
+
+def _path_has(directory: Path) -> bool:
+    want = str(directory).rstrip("\\").lower()
+    for part in (os.environ.get("PATH") or "").split(os.pathsep):
+        if part and str(Path(part)).rstrip("\\").lower() == want:
+            return True
+    return False
+
+
+def _persist_user_path(directory: Path) -> None:
+    """把目录加进当前进程和用户的 PATH（新启动的引擎就能找到 DLL）。"""
+    os.environ["PATH"] = str(directory) + os.pathsep + os.environ.get("PATH", "")
+    if os.name != "nt":
+        return
+    script = (
+        "$d = $env:BASALT_FIX_DIR\n"
+        "$cur = [Environment]::GetEnvironmentVariable('Path','User')\n"
+        "$parts = @()\n"
+        "if ($cur) { $parts = @($cur -split ';' | Where-Object { $_ }) }\n"
+        "$norm = @($parts | ForEach-Object { $_.TrimEnd('\\').ToLower() })\n"
+        "if ($norm -notcontains $d.TrimEnd('\\').ToLower()) {\n"
+        "  $parts += $d\n"
+        "  [Environment]::SetEnvironmentVariable('Path', ($parts -join ';'), 'User')\n"
+        "  Write-Output 'ADDED'\n"
+        "} else { Write-Output 'PRESENT' }\n"
+    )
+    os.environ["BASALT_FIX_DIR"] = str(directory)
+    try:
+        code, out = _run(["powershell", "-NoProfile", "-Command", script], 60)
+    finally:
+        os.environ.pop("BASALT_FIX_DIR", None)
+    _log("用户 PATH：" + ("已加入" if "ADDED" in out else "已存在" if "PRESENT" in out else _tail(out, 200)))
+
+
+def _fix_cuda(settings: dict) -> None:
+    _log("检查 CUDA 13 运行库（cuBLAS）…")
+    directory = find_cublas_dir()
+    if directory:
+        _log(f"已找到 {directory}")
+        if not _path_has(directory):
+            _log("目录不在 PATH 上，正在加入…")
+            _persist_user_path(directory)
+        else:
+            _log("已经在 PATH 上，无需修复")
+        _log("完成：重新启动引擎即可")
+        return
+
+    if not _has_winget():
+        raise RuntimeError("没找到 winget，请手动安装 CUDA 13 工具包（需要 cublas64_13.dll）")
+    _log("没有找到 CUDA 13 的 cuBLAS，开始用 winget 安装 NVIDIA CUDA Toolkit（体积较大，请耐心等待）…")
+    code, out = _winget_install("Nvidia.CUDA", timeout=2400)
+    _log(_tail(out, 800))
+    if code != 0:
+        raise RuntimeError("winget 安装失败，请手动安装 CUDA 13 工具包")
+    directory = find_cublas_dir()
+    if not directory:
+        # 安装器可能装在别处，再扫一遍常见版本目录
+        for ver in sorted(CUDA_ROOT.glob("v13*"), reverse=True):
+            for sub in ("bin/x64", "bin"):
+                cand = ver / sub
+                if all((cand / n).is_file() for n in CUDA_DLLS):
+                    directory = cand
+                    break
+    if not directory:
+        raise RuntimeError("安装完成但没找到 cublas64_13.dll，可能需要重启电脑后再试")
+    _persist_user_path(directory)
+    _log("完成：CUDA 运行库已就绪，重新启动引擎即可")
+
+
+# ---------------- Python ----------------
+def _pip_install(python: str, settings: dict) -> None:
+    engine = Path(str(settings.get("engine_dir") or ""))
+    req = engine / "requirements.txt"
+    base = [python, "-m", "pip", "install", "--disable-pip-version-check",
+            "--upgrade", "--no-input"]
+    if req.is_file():
+        _log(f"安装引擎依赖：{req}")
+        cmd = base + ["-r", str(req)]
+    else:
+        deps = [d for d in pyenv.DEPS.split(",") if d.strip()]
+        _log("引擎目录没有 requirements.txt，改为安装：" + ", ".join(deps))
+        cmd = base + deps
+    code, out = _run(cmd, timeout=1800)
+    if code != 0:
+        _log("普通安装失败，改用 --user 重试…")
+        code, out = _run(cmd + ["--user"], timeout=1800)
+    _log(_tail(out, 800))
+    if code != 0:
+        raise RuntimeError("pip 安装依赖失败，请检查网络或使用代理")
+
+
+def _fix_python(settings: dict) -> None:
+    _log("正在查找可用的 Python…")
+    info = pyenv.resolve(force=True)
+    if info.get("path") and info.get("deps_ok"):
+        _log(f"已就绪：{info.get('version')} · {info['path']}")
+        if not str(settings.get("python") or "").strip():
+            merged = cfg.load()
+            merged["python"] = info["path"]
+            cfg.save(merged)
+            _log("已把该 Python 写入设置")
+        return
+
+    if not info.get("path"):
+        if not _has_winget():
+            raise RuntimeError("没找到可用的 Python，也没找到 winget；请手动安装 Python 3.12+")
+        _log("没有找到 Python，开始用 winget 安装 Python 3.12…")
+        code, out = _winget_install("Python.Python.3.12", timeout=1800)
+        _log(_tail(out, 800))
+        if code != 0:
+            raise RuntimeError("winget 安装 Python 失败，请手动安装 Python 3.12+")
+        info = pyenv.resolve(force=True)
+        if not info.get("path"):
+            raise RuntimeError("Python 安装完成，但当前进程还看不到它；请重启启动器后再点一次")
+        _log(f"已安装：{info.get('version')} · {info['path']}")
+
+    python = info["path"]
+    if not info.get("deps_ok"):
+        _log(f"缺少依赖：{info.get('missing') or '未知'}，开始安装…")
+        _pip_install(python, settings)
+        info = pyenv.resolve(force=True)
+        if not info.get("deps_ok"):
+            raise RuntimeError(f"依赖仍未装齐：{info.get('missing') or '未知'}")
+
+    merged = cfg.load()
+    if str(merged.get("python") or "") != python:
+        merged["python"] = python
+        cfg.save(merged)
+        _log("已把 Python 路径写入设置")
+    _log("完成：Python 依赖已齐全")

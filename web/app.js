@@ -1635,8 +1635,53 @@
           ${item.hint && item.status !== "ok" && item.status !== "info"
             ? `<div class="item-hint">${escapeHtml(item.hint)}</div>` : ""}
         </div>`;
+      if (item.action) {
+        const actBtn = document.createElement("button");
+        actBtn.className = "btn small primary item-action";
+        actBtn.textContent = item.action.label || "修复";
+        actBtn.addEventListener("click", () => runDetectAction(item.action, actBtn));
+        div.appendChild(actBtn);
+      }
       wrap.appendChild(div);
     });
+  }
+
+  let fixTimer = null;
+
+  async function runDetectAction(action, btn) {
+    if (!action) return;
+    if (action.kind === "page") { go(action.page || "engines"); return; }
+    if (action.target === "cuda") {
+      if (!window.confirm("安装 CUDA 13 工具包约 3 GB，可能需要几分钟，继续？")) return;
+    }
+    if (btn) btn.disabled = true;
+    const res = await api("/api/fix/run", { target: action.target });
+    if (!res.ok) { toast(res.error || "启动修复失败", true); if (btn) btn.disabled = false; return; }
+    const box = $("#fix-box");
+    if (box) box.hidden = false;
+    const title = $("#fix-title");
+    if (title) title.textContent = action.target === "cuda" ? "正在修复 CUDA 环境…" : "正在修复 Python 依赖…";
+    if (fixTimer) clearInterval(fixTimer);
+    fixTimer = setInterval(pollFix, 1200);
+    await pollFix();
+  }
+
+  async function pollFix() {
+    const st = await api("/api/fix/status");
+    if (!st || !st.ok) return;
+    const log = $("#fix-log");
+    if (log) log.textContent = (st.log || []).join("\n");
+    const title = $("#fix-title");
+    if (title) {
+      title.textContent = st.phase === "done" ? "修复完成"
+        : st.phase === "error" ? "修复失败：" + (st.error || "")
+        : "正在修复…";
+    }
+    if (!st.running) {
+      if (fixTimer) { clearInterval(fixTimer); fixTimer = null; }
+      toast(st.phase === "done" ? "修复完成" : (st.error || "修复失败"), st.phase !== "done");
+      await loadDetect();
+    }
   }
 
   async function testRequest() {
