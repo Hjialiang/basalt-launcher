@@ -63,6 +63,10 @@ if mode == 'file':
     p = filedialog.askopenfilename(
         parent=root, title='选择 Basalt 模型文件',
         filetypes=[('Basalt 模型', '*.basalt'), ('所有文件', '*.*')])
+elif mode == 'zip':
+    p = filedialog.askopenfilename(
+        parent=root, title='选择引擎安装包',
+        filetypes=[('Zip 压缩包', '*.zip'), ('所有文件', '*.*')])
 else:
     p = filedialog.askdirectory(parent=root, title='选择文件夹')
 root.destroy()

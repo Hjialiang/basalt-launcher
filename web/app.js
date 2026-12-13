@@ -2088,7 +2088,7 @@
       on(sel, "change", saveEngSettings);
     });
     on("#eng-import", "click", async () => {
-      const picked = await api("/api/models/pick", { mode: "file" });
+      const picked = await api("/api/models/pick", { mode: "zip" });
       if (!picked.ok || !picked.path) return;
       const res = await api("/api/engines/import", { zip: picked.path });
       toast(res.message || res.error, !res.ok);
