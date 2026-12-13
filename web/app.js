@@ -2434,7 +2434,12 @@
     $$("[data-pick]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const picked = await api("/api/models/pick", { mode: btn.dataset.pick });
-        if (picked.ok && picked.path) $("#" + btn.dataset.target).value = picked.path;
+        if (!picked.ok || !picked.path) return;
+        const target = $("#" + btn.dataset.target);
+        if (!target) return;
+        target.value = picked.path;
+        // 浏览选完要触发 change，设置项现在是改动即保存
+        target.dispatchEvent(new Event("change", { bubbles: true }));
       });
     });
 
