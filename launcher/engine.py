@@ -212,7 +212,7 @@ class EngineManager:
             creation = CREATE_NO_WINDOW
             self.proc = subprocess.Popen(
                 args,
-                cwd=str(Path(settings["engine_dir"])),
+                cwd=str(cfg.resolve_engine_dir(settings)),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,

@@ -242,7 +242,8 @@ def detect(settings: dict, model_path: str = "") -> dict:
     gpus = gpu_list()
     mem = memory_info()
 
-    # 1 引擎
+    # 1 引擎（引擎目录可能指向仓库根，解析到实际版本）
+    engine_path = cfg.resolve_engine_dir(settings)
     exe = cfg.engine_bin(settings)
     if exe.exists():
         code, out = _run([str(exe), "--version"], timeout=10)

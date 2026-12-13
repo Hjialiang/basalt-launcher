@@ -108,6 +108,16 @@ def _run_version(exe: Path) -> str:
 
 def probe(path: str | Path, use_cache: bool = True) -> dict:
     p = Path(path)
+    if not (p / "bin" / "basalt.exe").is_file():
+        # 允许传仓库根：自动解析到里面版本号最大的引擎
+        try:
+            children = [c for c in p.glob("basalt*")
+                        if (c / "bin" / "basalt.exe").is_file()]
+            if children:
+                children.sort(key=lambda c: version_tuple(c.name), reverse=True)
+                p = children[0]
+        except OSError:
+            pass
     try:
         stamp = f"{p.resolve()}:{p.stat().st_mtime_ns}" if p.exists() else ""
     except OSError:
@@ -241,10 +251,11 @@ def scan(settings: dict) -> list[dict]:
             found.setdefault(str(p.resolve()), p)
 
     active = str((settings or {}).get("engine_dir") or "")
-    try:
-        active = str(Path(active).resolve()) if active else ""
-    except OSError:
-        pass
+    if active:
+        try:
+            active = str(cfg.resolve_engine_dir(settings))
+        except OSError:
+            pass
 
     out = []
     for path, folder in found.items():

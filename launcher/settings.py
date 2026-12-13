@@ -104,12 +104,21 @@ def _version_key(name: str) -> tuple:
 
 
 def _auto_engine_dir(extra_roots: list[Path] | None = None) -> str:
-    """没填引擎目录时，找几个常见位置：自定义仓库、工作区 engines、启动器里面、启动器旁边。"""
-    candidates = list(extra_roots or []) + [
-        APP_DIR / "engines", APP_DIR / "engine", APP_DIR / "basalt",
-        APP_DIR.parent / "engines", APP_DIR.parent,
-    ]
-    for base in candidates:
+    """没填引擎目录时优先用启动器自己的引擎仓库，其次才是启动器旁边的旧目录。"""
+    repos = list(extra_roots or []) + [APP_DIR / "engines"]
+    for base in repos:
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            continue
+        if (base / "bin" / "basalt.exe").is_file():
+            return str(base)
+        children = [c for c in base.glob("basalt*")
+                    if (c / "bin" / "basalt.exe").is_file()]
+        if children:
+            return str(base)          # 仓库根：显示成 engines，内部再解析版本
+    for base in (APP_DIR / "engine", APP_DIR / "basalt",
+                 APP_DIR.parent / "engines", APP_DIR.parent):
         if not base.is_dir():
             continue
         if (base / "bin" / "basalt.exe").is_file():
@@ -119,7 +128,12 @@ def _auto_engine_dir(extra_roots: list[Path] | None = None) -> str:
         if children:
             children.sort(key=lambda c: _version_key(c.name), reverse=True)
             return str(children[0])
-    return ""
+    try:
+        repo = APP_DIR / "engines"
+        repo.mkdir(parents=True, exist_ok=True)
+        return str(repo)              # 一台新机器：至少把引擎目录指到自己的仓库
+    except OSError:
+        return ""
 
 
 def _auto_model_dirs() -> list[str]:
@@ -183,8 +197,29 @@ def save(settings: dict) -> dict:
     return merged
 
 
+def resolve_engine_dir(settings: dict) -> Path:
+    """把「引擎目录」解析成真正含 bin\\basalt.exe 的目录。
+
+    允许把设置指向引擎仓库根（工作区\\engines），此时自动取里面版本号最大的引擎；
+    也可以直接指向某个 basalt-vX.Y.Z-windows-x64 目录。
+    """
+    raw = str((settings or {}).get("engine_dir") or "").strip()
+    base = Path(raw) if raw else (APP_DIR / "engines")
+    try:
+        if (base / "bin" / "basalt.exe").is_file():
+            return base
+        children = [c for c in base.glob("basalt*")
+                    if (c / "bin" / "basalt.exe").is_file()]
+        if children:
+            children.sort(key=lambda c: _version_key(c.name), reverse=True)
+            return children[0]
+    except OSError:
+        pass
+    return base
+
+
 def engine_bin(settings: dict) -> Path:
-    return Path(settings["engine_dir"]) / "bin" / "basalt.exe"
+    return resolve_engine_dir(settings) / "bin" / "basalt.exe"
 
 
 def engine_ready(settings: dict) -> tuple[bool, str]:
