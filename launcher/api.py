@@ -18,6 +18,7 @@ from pathlib import Path
 from . import engine as eng
 from . import engines as engm
 from . import fixers
+from . import window as winmod
 from . import __version__ as LAUNCHER_VERSION
 from . import hub
 from . import models as mod
@@ -426,6 +427,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/models":
             self._json({"ok": True, "models": mod.scan(settings), "settings": settings})
+            return
+        if path == "/api/window":
+            ok, info = winmod.native_available()
+            self._json({"ok": True, "available": ok, "webview2": info,
+                        "mode": str((settings or {}).get("window_mode") or "webview")})
             return
         if path == "/api/fix/status":
             self._json({"ok": True, **fixers.status()})

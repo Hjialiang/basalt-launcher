@@ -685,5 +685,13 @@
   "正在修复…": "Repairing…",
   "修复完成": "Repair complete",
   "修复失败": "Repair failed",
-  "安装 CUDA 13 工具包约 3 GB，可能需要几分钟，继续？": "Install the CUDA 13 toolkit (~3 GB, takes a while)?"
+  "安装 CUDA 13 工具包约 3 GB，可能需要几分钟，继续？": "Install the CUDA 13 toolkit (~3 GB, takes a while)?",
+  "窗口": "Window",
+  "打开方式": "Open as",
+  "内置窗口（WebView2，推荐）": "Built-in window (WebView2)",
+  "Edge 应用窗口": "Edge app window",
+  "默认浏览器标签": "Default browser tab",
+  "不自动打开（仅后台服务）": "Do not open (service only)",
+  "内置窗口用的是系统 WebView2，不加载浏览器插件、不会弹首次运行/导入提示；没装 WebView2 时自动回退到 Edge 应用窗口。": "The built-in window uses WebView2: no browser extensions and no first-run/import prompts. Falls back to an Edge app window if WebView2 is missing.",
+  "未检测到 WebView2，将回退 Edge": "WebView2 not found; will fall back to Edge"
 }

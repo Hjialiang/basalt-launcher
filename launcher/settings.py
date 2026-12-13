@@ -24,6 +24,7 @@ RUN_DIR = DATA_DIR / "runs"
 
 DEFAULTS = {
     "engine_dir": "",
+    "window_mode": "webview",
     "engine_root": "",
     "engine_auto_check": True,
     "engine_check_hours": 6,

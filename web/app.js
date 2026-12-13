@@ -1,4 +1,4 @@
-﻿/* Basalt 启动器 · 前端 */
+/* Basalt 启动器 · 前端 */
 (() => {
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -1728,6 +1728,15 @@
     }
     store.settingsFilled = true;
     $("#st-engine").value = s.engine_dir || "";
+    const winSelect = $("#st-window-mode");
+    if (winSelect) winSelect.value = s.window_mode || "webview";
+    api("/api/window").then((info) => {
+      const hint = $("#st-window-state");
+      if (!hint) return;
+      hint.textContent = info.available
+        ? `WebView2 ${info.webview2} 已就绪`
+        : "未检测到 WebView2，将回退 Edge";
+    }).catch(() => {});
     $("#st-watchdog").value = s.watchdog_seconds ?? 45;
     $("#st-stop-exit").checked = s.stop_engine_on_exit !== false;
     $("#st-autostart").checked = !!s.autostart;
@@ -1844,6 +1853,7 @@
     }
     const settings = {
       engine_dir: $("#st-engine").value.trim(),
+      window_mode: $("#st-window-mode") ? $("#st-window-mode").value : (store.settings || {}).window_mode || "webview",
       stop_engine_on_exit: $("#st-stop-exit").checked,
       watchdog_seconds: Number($("#st-watchdog").value) || 0,
       models_dirs: store.settings.models_dirs || [],
@@ -2381,6 +2391,7 @@
     // 设置项改动即保存（500ms 防抖），成功给提示
     ["#st-engine", "#st-watchdog", "#st-autostart", "#st-autostart-hidden",
      "#st-stop-exit", "#st-auto-model"].forEach((sel) => on(sel, "change", scheduleSettingsSave));
+    on("#st-window-mode", "change", saveSettings);
     on("#st-model-source", "change", saveSource);
     on("#st-ms-token", "change", saveSource);
     on("#st-auth-user", "change", saveAuth);

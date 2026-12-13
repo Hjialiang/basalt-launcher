@@ -6,7 +6,9 @@ A local GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) infere
 
 It ships no chat product — point your own agent or client at `http://127.0.0.1:8080/v1` instead.
 
-The launcher is a small local HTTP server written with the Python standard library only, opened in an Edge app-mode window (own profile, so your browsing history stays clean).
+The launcher is a small local HTTP server written with the Python standard library only, opened in a WebView2 window (no browser extensions, no first-run/import prompts, no separate Edge profile). If the WebView2 runtime is missing it falls back to an Edge app window, then the default browser.
+
+> The window mode can be changed under Settings → Window: built-in WebView2, Edge app window, default browser tab, or do not open.
 
 ![Overview](docs/overview-en.png)
 
@@ -33,7 +35,7 @@ Mechanically: Chinese is the source copy and the other locales are `"Chinese sou
 
 ## Requirements
 
-- Windows 10/11 (named mutex, HKCU autostart, netsh firewall rules, Edge app-mode window)
+- Windows 10/11 (named mutex, HKCU autostart, netsh firewall rules, WebView2 runtime; ships with Edge)
 - Python 3.10+ installed system-wide (no bundled runtime). The engine's libraries must be
   installed into that same Python:
   ```powershell
