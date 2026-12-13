@@ -132,6 +132,14 @@ def load() -> dict:
         merged["models_dirs"] = _auto_model_dirs()
     if not merged.get("engine_dir"):
         merged["engine_dir"] = _auto_engine_dir()
+    # 旧版本可能把默认仓库写成了绝对路径；清回空值，让它跟着启动器位置走
+    stored_root = str(merged.get("engine_root") or "").strip()
+    if stored_root:
+        try:
+            if Path(stored_root).expanduser().resolve() == (APP_DIR / "engines").resolve():
+                merged["engine_root"] = ""
+        except OSError:
+            pass
     return merged
 
 

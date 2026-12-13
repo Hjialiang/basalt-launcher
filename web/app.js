@@ -1675,7 +1675,7 @@
     const engRootInput = $("#st-engine-root");
     if (engRootInput && !engRootInput.matches(":focus")) engRootInput.value = s.engine_root || "";
     const engRootHint = $("#st-eng-root-hint");
-    if (engRootHint) engRootHint.textContent = s.engine_root || "默认（启动器目录\\engines）";
+    if (engRootHint) engRootHint.textContent = s.engine_root || "默认：工作区\\engines";
     $("#st-model-source").value = s.model_source || "huggingface";
     $("#st-ms-token").value = s.modelscope_token || "";
     $("#st-src-state").textContent = (s.model_source === "modelscope" ? "魔搭" : "HuggingFace")
@@ -2111,7 +2111,7 @@
       if (res.ok) {
         store.settings = res.settings;
         const hint = $("#st-eng-root-hint");
-        if (hint) hint.textContent = value || "默认（启动器目录\\engines）";
+        if (hint) hint.textContent = value || "默认：工作区\\engines";
       }
     });
     on("#st-engine-root-reset", "click", async () => {
@@ -2121,7 +2121,7 @@
       if (res.ok) {
         store.settings = res.settings;
         const hint = $("#st-eng-root-hint");
-        if (hint) hint.textContent = "默认（启动器目录\\engines）";
+        if (hint) hint.textContent = "默认：工作区\\engines";
       }
     });
 

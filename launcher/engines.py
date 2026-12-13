@@ -53,10 +53,20 @@ def arch() -> str:
 
 
 def repo_root(settings: dict) -> Path:
+    """引擎仓库位置：留空 = 启动器工作区的 engines（运行时拼装，不写死绝对路径）。
+
+    配置里也可以写相对路径（如 `engines`、`..\\basalt-engines`），按启动器目录解析。
+    """
     raw = str((settings or {}).get("engine_root") or "").strip()
-    if raw:
-        return Path(raw).expanduser()
-    return cfg.APP_DIR / "engines"
+    if not raw:
+        return cfg.APP_DIR / "engines"
+    path = Path(raw).expanduser()
+    if not path.is_absolute():
+        path = cfg.APP_DIR / path
+    try:
+        return path.resolve()
+    except OSError:
+        return path
 
 
 def _read_json(path: Path, default):
