@@ -179,6 +179,30 @@ def load() -> dict:
                 _write_json(SETTINGS_FILE, merged)
             except OSError:
                 pass
+    # 引擎目录如果指向仓库里的某个版本，归一成仓库根：
+    # 界面显示 engines，内部按版本号解析最新引擎
+    try:
+        current = str(merged.get("engine_dir") or "").strip()
+        if current:
+            cur = Path(current).expanduser().resolve()
+            repos = [APP_DIR / "engines"]
+            custom = str(merged.get("engine_root") or "").strip()
+            if custom:
+                croot = Path(custom).expanduser()
+                if not croot.is_absolute():
+                    croot = APP_DIR / croot
+                repos.append(croot)
+            for repo in repos:
+                try:
+                    r = repo.resolve()
+                except OSError:
+                    continue
+                if cur != r and cur.is_relative_to(r):
+                    merged["engine_dir"] = str(r)
+                    break
+    except (OSError, ValueError):
+        pass
+
     # 旧版本可能把默认仓库写成了绝对路径；清回空值，让它跟着启动器位置走
     stored_root = str(merged.get("engine_root") or "").strip()
     if stored_root:
