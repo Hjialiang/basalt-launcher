@@ -190,8 +190,14 @@ def _fix_cuda(settings: dict) -> None:
 
 
 # ---------------- Python ----------------
+# pip 包名（和 pyenv.DEPS 的导入名不同：yaml -> pyyaml，PIL -> pillow）
+PIP_DEPS = ["numpy", "jinja2", "markupsafe", "regex", "pyyaml", "tqdm",
+            "pillow", "pypdf", "psutil"]
+
+
 def _pip_install(python: str, settings: dict, allow_user: bool = True) -> None:
-    engine = Path(str(settings.get("engine_dir") or ""))
+    # 引擎目录可能指向 engines 仓库根，requirements.txt 在具体版本目录里
+    engine = cfg.resolve_engine_dir(settings)
     req = engine / "requirements.txt"
     base = [python, "-m", "pip", "install", "--disable-pip-version-check",
             "--upgrade", "--no-input"]
@@ -199,9 +205,8 @@ def _pip_install(python: str, settings: dict, allow_user: bool = True) -> None:
         _log(f"安装引擎依赖：{req}")
         cmd = base + ["-r", str(req)]
     else:
-        deps = [d for d in pyenv.DEPS.split(",") if d.strip()]
-        _log("引擎目录没有 requirements.txt，改为安装：" + ", ".join(deps))
-        cmd = base + deps
+        _log("引擎目录里没有 requirements.txt，改为安装：" + ", ".join(PIP_DEPS))
+        cmd = base + PIP_DEPS
     code, out = _run(cmd, timeout=1800)
     if code != 0 and allow_user:
         _log("普通安装失败，改用 --user 重试…")
