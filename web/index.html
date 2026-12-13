@@ -394,7 +394,7 @@
               </label>
             </div>
             <div class="form-actions">
-              <button class="btn primary" id="run-start">保存并启动</button>
+              <button class="btn primary" id="run-start">启动</button>
                  <button class="btn" id="run-recommend" title="按模型和显卡填入实测最优参数">推荐参数</button>
               <button class="btn" id="run-restart">重启</button>
               <button class="btn ghost" id="run-stop">停止</button>
@@ -411,7 +411,6 @@
                 <input class="input" id="run-key" placeholder="留空则启动时自动生成">
                 <button class="mini" id="run-key-gen">生成</button>
                 <button class="mini" id="run-key-copy">复制</button>
-                <button class="mini" id="run-key-save">保存</button>
               </div>
               <p class="note" id="run-rec-note" hidden></p>
               <p class="note" id="run-key-note" hidden></p>
@@ -603,7 +602,6 @@
               <div class="row">
                 <button class="btn small ghost" id="st-dir-add">添加目录…</button>
                 <button class="btn small" id="st-scan">扫描路径</button>
-                <button class="btn small primary" id="st-save-paths">保存路径</button>
               </div>
             </div>
             <div id="scan-result" class="scan-result" hidden></div>
@@ -630,13 +628,12 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="btn primary" id="st-save2">保存设置</button>
             <button class="btn ghost" id="st-copy-autostart">复制自启命令</button>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-head"><span>启动器关闭行为</span></div>
+          <div class="card-head"><span>启动器关闭行为</span><span class="hint">改动即时保存</span></div>
           <div class="form">
             <label class="check"><input type="checkbox" id="st-stop-exit"><span>关闭启动器时停止引擎</span></label>
             <label class="field">
@@ -646,7 +643,6 @@
             </label>
           </div>
           <div class="form-actions">
-            <button class="btn primary" id="st-save">保存设置</button>
             <button class="btn ghost" id="st-open-data">打开数据目录</button>
           </div>
         </div>
@@ -707,7 +703,6 @@
             <span class="field-note">概览页的「热门 .basalt 模型」按这里的选择拉取；令牌只存在本机。所选来源不可用时会临时改用另一个，并在卡片上标注原因。</span>
           </div>
           <div class="form-actions">
-            <button class="btn primary" id="st-src-save">保存来源</button>
             <button class="btn ghost" id="st-src-test">立即拉一次</button>
           </div>
         </div>
@@ -727,7 +722,6 @@
             <span class="field-note">本机（127.0.0.1）打开免登录；用局域网 IP / 别的电脑的浏览器打开时需要这里的用户名和密码。没设密码时外部访问会被拒绝。</span>
           </div>
           <div class="form-actions">
-            <button class="btn primary" id="st-auth-save">保存账号</button>
             <button class="btn ghost" id="st-auth-logout">退出当前登录</button>
             <button class="btn ghost" id="st-auth-unlock">解除所有锁定</button>
           </div>
@@ -754,9 +748,8 @@
               <div class="addr small" id="st-web-urls">—</div>
             </div>
           </div>
-          <div class="form-actions">
-            <button class="btn primary" id="st-web-apply">保存并应用</button>
-          </div>
+        </div>
+
         <div class="card">
           <div class="card-head"><span>关于</span></div>
           <div class="machine">

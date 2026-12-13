@@ -1793,12 +1793,19 @@
     if (res.ok) {
       store.settings = res.settings;
       store.autostartInfo = { enabled: !!res.autostart, command: (store.autostartInfo || {}).command || "" };
-      toast(res.message || "设置已保存");
+      toast("已保存");
       fillSettings();
       await poll();
     } else {
       toast(res.error || "保存失败", true);
     }
+  }
+
+
+  let settingsSaveTimer = null;
+  function scheduleSettingsSave() {
+    if (settingsSaveTimer) clearTimeout(settingsSaveTimer);
+    settingsSaveTimer = setTimeout(() => saveSettings(), 500);
   }
 
   /* ---------------- 事件绑定 ---------------- */
@@ -2118,7 +2125,7 @@
       }
     });
 
-    on("#st-src-save", "click", async () => {
+    async function saveSource() {
       const settings = {
         model_source: $("#st-model-source").value,
         modelscope_token: $("#st-ms-token").value.trim(),
@@ -2130,7 +2137,7 @@
       await poll();
       fillSettings();
       await loadHot(true);
-    });
+    }
     on("#st-src-test", "click", async () => { await loadHot(true); toast("已拉取一次榜单"); });
 
     // 登录账号
@@ -2143,7 +2150,7 @@
       }
     });
 
-    on("#st-auth-save", "click", async () => {
+    async function saveAuth() {
       const user = ($("#st-auth-user").value || "").trim();
       const passEl = $("#st-auth-pass");
       const pass2El = $("#st-auth-pass2");
@@ -2180,7 +2187,7 @@
       delete pass2El.dataset.touched;
       fillSettings();
       toast(pass ? "账号已更新（其它已登录的设备会失效）" : "用户名已保存");
-    });
+    }
     on("#st-auth-logout", "click", async () => {
       await api("/api/logout", {});
       location.reload();
@@ -2285,7 +2292,6 @@
 
     // 路径扫描
     on("#st-scan", "click", scanPaths);
-    on("#st-save-paths", "click", async () => { await saveSettings(); scanPaths(); });
 
     // 分层规划
     // 启动参数：改动即自动保存，并顺带刷新占用预估
@@ -2308,8 +2314,20 @@
     on("#dt-test", "click", testRequest);
 
     // 设置
-    on("#st-save", "click", saveSettings);
-    on("#st-save2", "click", saveSettings);
+    // 设置项改动即保存（500ms 防抖），成功给提示
+    ["#st-engine", "#st-watchdog", "#st-autostart", "#st-autostart-hidden",
+     "#st-stop-exit", "#st-auto-model"].forEach((sel) => on(sel, "change", scheduleSettingsSave));
+    on("#st-model-source", "change", saveSource);
+    on("#st-ms-token", "change", saveSource);
+    on("#st-auth-user", "change", saveAuth);
+    on("#st-auth-fails", "change", saveAuth);
+    on("#st-auth-lock", "change", saveAuth);
+    on("#st-auth-pass2", "change", () => {
+      if (($("#st-auth-pass").value || "") || ($("#st-auth-pass2").value || "")) saveAuth();
+    });
+    on("#st-web-token", "change", applyWeb);
+    on("#run-key", "change", saveApiKey);
+
     on("#st-autostart", "change", () => {
       $("#st-autostart-hidden").disabled = !$("#st-autostart").checked;
     });
@@ -2320,7 +2338,7 @@
     });
 
     // 局域网 Web 访问
-    on("#st-web-apply", "click", async () => {
+    async function applyWeb() {
       const enabled = $("#st-web-lan").checked;
       const token = $("#st-web-token").value.trim();
       const res = await api("/api/web", { enabled, token });
@@ -2333,12 +2351,13 @@
         toast(res.error || res.message || "应用失败", true);
         await poll();
       }
-    });
-    on("#st-web-gen", "click", () => {
+    }
+    on("#st-web-gen", "click", async () => {
       const bytes = new Uint8Array(4);
       crypto.getRandomValues(bytes);
       $("#st-web-token").value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-      toast("已生成新访问码，点「保存并应用」生效");
+      toast("已生成新访问码，正在应用");
+      await applyWeb();
     });
     on("#st-web-copy", "click", () => {
       const web = store.web || {};
@@ -2346,13 +2365,14 @@
       if (!url) { toast("先开启局域网访问再复制", true); return; }
       copyText(url, "已复制，其他电脑直接在浏览器打开");
     });
-    on("#st-web-lan", "change", () => {
+    on("#st-web-lan", "change", async () => {
       const tokenInput = $("#st-web-token");
       if ($("#st-web-lan").checked && !tokenInput.value.trim()) {
         const bytes = new Uint8Array(4);
         crypto.getRandomValues(bytes);
         tokenInput.value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
       }
+      await applyWeb();
     });
     on("#run-recommend", "click", async () => {
       const model = $("#run-model").value || (store.settings || {}).last_model || "";
@@ -2393,12 +2413,12 @@
       if (!key) { toast("还没有 API Key，点「生成」", true); return; }
       copyText(key, "已复制 API Key", $("#run-key"));
     });
-    on("#run-key-save", "click", async () => {
+    async function saveApiKey() {
       const res = await api("/api/settings", { settings: { api_key: $("#run-key").value.trim() } });
       if (!res.ok) { toast(res.error || "保存失败", true); return; }
       store.settings = res.settings;
       toast("API Key 已保存，重启引擎后生效");
-    });
+    }
     on("#st-dir-add", "click", async () => {
       const picked = await api("/api/models/pick", { mode: "dir" });
       if (picked.ok && picked.path) {
