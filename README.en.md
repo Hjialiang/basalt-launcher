@@ -3,221 +3,232 @@
 [![version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [English](README.en.md) · [简体中文](README.md)
 
-A local GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when you want to.
+A Windows GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage engine versions, pick `.basalt` model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when needed. **It is not a chat product** — point your own agent or client at `http://127.0.0.1:8080/v1`.
 
-It ships no chat product — point your own agent or client at `http://127.0.0.1:8080/v1` instead.
+Since 0.3.0 the UI runs in a **WebView2 window**: no extra Edge instance, no browser extensions, no first-run/import prompts.
 
-The launcher is a small local HTTP server written with the Python standard library only, opened in a WebView2 window (no browser extensions, no first-run/import prompts, no separate Edge profile). If the WebView2 runtime is missing it falls back to an Edge app window, then the default browser.
+## Why use it
 
-> The window mode can be changed under Settings → Window: built-in WebView2, Edge app window, default browser tab, or do not open.
+- **One exe, ready to run** — CPython is bundled; nothing to install
+- **Clean window** — no browser chrome, extensions or first-run popups; built-in / Edge / browser / do-not-open modes
+- **Full engine lifecycle** — `engines\` repository, version switch, update checks, mirror downloads, zip install, removal
+- **Self-check that repairs** — Python and CUDA/cuBLAS problems fixed in one click with progress; uv-managed Pythons get an isolated `.venv`
+- **Auto-save** — every setting is stored as you change it
 
-## Install (release build)
+## Install
 
-Latest: **v0.3.0** — [download](https://github.com/Hjialiang/basalt-launcher/releases/latest) · [release notes](https://github.com/Hjialiang/basalt-launcher/releases)
+Latest: **[v0.3.0](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
 
 1. Download `BasaltLauncher-v0.3.0-windows-x64.zip`
-2. Extract it to a writable folder (avoid `C:\Program Files` unless running as admin)
+2. Extract to a writable folder (avoid `C:\Program Files` unless running as admin)
 3. Run `BasaltLauncher\BasaltLauncher.exe`
 
 ```
 BasaltLauncher\
-├─ BasaltLauncher.exe    bundles CPython; no Python install needed
+├─ BasaltLauncher.exe    bundles CPython; double-click to run
 ├─ data\                 settings/logs/WebView2 data, created on first run
 └─ engines\              engine versions live here (default repository)
 ```
 
-- The built-in window needs the **WebView2 Runtime** (bundled with Windows 11; installed with Edge on Windows 10). If it is missing, the launcher falls back to an Edge app window, then the default browser
-- Only the engine (`basalt.exe serve`) needs Python 3.10+ and its dependencies; Self-check can install/repair them
+Install or select an engine under **Engine management**, import a `.basalt` pack under **Models**, then start it from **Run**.
+
+Notes:
+
+- The built-in window needs the **WebView2 Runtime** (bundled with Windows 11; installed with Edge on Windows 10). If missing, the launcher falls back to an Edge app window, then the default browser
+- Only the engine (`basalt.exe serve`) needs Python 3.10+ and its dependencies; Self-check lists what is missing and can install it
 - The exe is unsigned; choose "Run anyway" if SmartScreen warns
 
-### Highlights in 0.3.0
-
-- **WebView2 window** — no extra Edge, no extensions, no first-run/import prompts; window modes are configurable
-- **Engine management** — `engines\` repository, version switch, update checks, mirror downloads, zip install, removal
-- **One-click repair** — Python/CUDA fixes with progress; uv-managed Pythons get an isolated `.venv`
-- **Auto-save** — every setting is saved as you change it
-- **zip releases** — SHA256 checksums and GitHub build provenance
+## Interface
 
 ![Overview](docs/overview-en.png)
-
-## Features
-
-- **Overview** — engine and model side by side, decode/prefill speed, draft hit rate, VRAM/RAM, popular `.basalt` packs, engine log
-- **Models** — scan `.basalt` packs, import, set current, reveal, remove. Paths only; no downloads
-- **Run** — footprint estimate (VRAM/RAM/disk) that recomputes as you edit; every launch parameter; start/stop/restart; API key; live console. **Parameters lock while the model runs**
-- **Chat** — a small self-test chat that reports first-token latency, decode/prefill tok/s and draft hit rate per reply
-- **Monitor** — CPU / RAM / disk / network / GPU load / GPU memory, **each with its own line chart**, engine metrics, and an **expert map**: one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second
-- **Settings** — self-check (engine dir, auto-detected Python, model dirs, GPU/CUDA/port/autostart/LAN/API reachability), autostart, close behaviour, **appearance (light/dark/system)**, **language**, **login**, model-source, LAN access
-
-## Languages
-
-Simplified Chinese (source), Traditional Chinese, English and Japanese. Switch under **Settings → Appearance → Language**; the choice is saved and can follow the OS locale.
-
-![日本語](docs/overview-ja.png)
-
-Both can also be switched from the compact pickers at the bottom of the sidebar:
-
-![Sidebar quick settings](docs/sidebar-quick-en.png)
-
-Mechanically: Chinese is the source copy and the other locales are `"Chinese source" → "translation"` dictionaries in `web/i18n/<locale>.json`. Text nodes and `placeholder`/`title`/`aria-label` are rewritten in place, and a `MutationObserver` keeps translating anything rendered later (polling, toasts, dialogs). `{name}` / `${x}` templates cover sentences assembled by the backend.
-
-## Requirements
-
-- Windows 10/11 (named mutex, HKCU autostart, netsh firewall rules, WebView2 runtime; ships with Edge)
-- **No Python is needed to run the release**: the exe embeds CPython
-- **The engine needs Python 3.10+** (3.12 recommended) with:
-  ```powershell
-  python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
-  ```
-  `basalt.exe serve` is a separate process; Self-check reports missing packages and can install them.
-- The Basalt engine (`basalt.exe`); verified with 0.7.1 and 0.7.3, plus a `.basalt` model pack
-- An NVIDIA Blackwell GPU — that is Basalt's requirement, not the launcher's
-
-## Running from source (development)
-
-Most users should use the release zip above.
-
-1. Unpack Basalt somewhere, e.g. `D:\AI\basalt-v0.7.3-windows-x64`, or point Settings → Engine directory at it.
-2. Keep `.basalt` packs anywhere and import them under Models.
-3. Run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\run.ps1            # with console
-powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # server only, open in your browser
-```
-
-or `python -m launcher.main`, or double-click `start.bat`.
-
-| Script | Purpose |
-| --- | --- |
-| `start.bat` | double-click start, no console (pythonw) |
-| `run.ps1` | foreground start with console; `-NoWindow` starts the server only |
-| `allow-firewall.ps1` | run once as admin to allow inbound TCP 8799 (needed for LAN access) |
-
-5. Check paths under **Settings → Self-check**, pick a model and parameters under **Run**, then **Save & start**.
-
-`data\` is created on first run and holds settings, logs and run configs. **It contains the access code, the API key and session state — it is gitignored; never commit it.**
-
-## Security model
-
-Two independent gates:
-
-1. **Access code = a path prefix.** The LAN URL is `http://<host>:8799/<code>/`. Requests without that prefix get a plain 404 — no redirect, no hint. It exists to defeat port scanners, **not** as a password.
-2. **Single-user login.** After reaching `/<code>/` you need a username and password. Local requests (`127.0.0.1`) skip login.
-
-Also: passwords are stored as PBKDF2-HMAC-SHA256 (200k rounds, random salt) and never returned; sessions are `HttpOnly`, `SameSite=Lax` cookies scoped to the code prefix, kept in memory only; repeated failures lock the client IP (5 tries / 30 minutes by default, both configurable, with a one-click unlock); remote access is refused until a password is set.
-
-## Interface
 
 ![Run](docs/run-en.png)
 
 ![Monitor](docs/monitor-en.png)
 
-![Models](docs/models-en.png)
+## Features
 
-![Settings · self-check](docs/settings-check-en.png)
+### Overview
 
-Dark theme and narrow window:
+Engine and model side by side: version, pid, port, uptime, size, context, KV, load state, file paths. Below it: decode/prefill speed, draft hit rate, VRAM and RAM usage, the popular `.basalt` list and the engine log.
+
+### Engine management
+
+- **Repository**: defaults to `engines\` next to the launcher (created on first run); can point at another disk or NAS
+- **Version detection and switching**: finds `basalt-v*` inside the repository; a repository root or a specific version folder both work
+- **Update checks**: queries GitHub directly, prereleases included
+- **Downloads**: domestic mirrors (ghproxy, ghfast, hub.gitmirror, gh-proxy), live progress, cancel at any time, sha256 verification, automatic extraction; failures never damage the current install
+- **Local zip install**: pick a zip, no manual extraction needed
+- **Removal**: drop the record only, or delete the files too
+
+### Models
+
+Scans model folders for `.basalt` packs, imports them manually, sets the current model, reveals the file, removes it. Paths only — no network downloads.
+
+### Run
+
+- **Footprint estimate**: VRAM / RAM / disk, recomputed live as parameters change, with a verdict
+- **Every launch parameter**: port, context, KV precision and residency, concurrency, vision, expert table I/O, speculative window, expert cache, VRAM/RAM reserves, extra args, LAN
+- **Control**: start / stop / restart, API key, live console
+- **Recommended settings**: one click to fill a measured configuration; parameters lock while the model runs
+
+### Chat
+
+A small self-test chat: every reply reports first-token latency, decode/prefill tok/s and draft hit rate; the stats bar summarizes the session; temperature, max output and thinking level are adjustable.
+
+### Monitor
+
+CPU / RAM / disk / network / GPU load / GPU memory, **each with a line chart**, plus engine metrics and an **expert map** — one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second.
+
+### Settings
+
+- **Self-check**: engine directory, Python, model folders, GPU, CUDA, port, autostart, LAN, API reachability
+- **One-click repair**: Python / CUDA fixes with a progress bar and the current step
+- **Window mode**: built-in WebView2 / Edge app window / default browser tab / do not open
+- **Autostart and auto-run**: start in the background at login, optionally load a model
+- **Close behaviour**: stop the engine on exit, window heartbeat timeout
+- **Appearance**: light / dark / system
+- **Language**: Simplified Chinese / Traditional Chinese / English / Japanese
+- **Login and LAN**: access code, username/password, failure lockout, unlock
+- **Model source**: HuggingFace / ModelScope, optional API key
+
+## Window modes
+
+| Mode | Description |
+| --- | --- |
+| Built-in (default) | Native WebView2 window: no browser UI, extensions or first-run prompts; closing it exits the app |
+| Edge app window | Fallback; own profile, keeps your browsing history clean |
+| Default browser tab | Lightest: no extra process, reuses your running browser |
+| Do not open | Server only, for remote or headless use |
+
+Fallback chain:
+
+```
+WebView2 window → Edge app window → default browser
+```
+
+Closing the window exits the launcher (and stops the engine according to the close setting). Launching again focuses the existing window instead of starting a second server.
+
+## Engine and Python dependencies
+
+Typical engine repository layout:
+
+```
+engines\
+└─ basalt-v0.7.3-windows-x64\
+   ├─ bin\basalt.exe
+   ├─ serve\
+   └─ requirements.txt
+```
+
+- Verified engine versions: 0.7.1 / 0.7.3
+- The engine needs Python 3.10+ (3.12 recommended) with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`
+- It also needs the CUDA 13 runtime and cuBLAS (`cublas64_13.dll`, `cublasLt64_13.dll`); without them it exits with `-1073741515`
+- Settings → Self-check verifies all of this and can repair missing Python or CUDA
+
+## LAN access and security
+
+Two independent gates:
+
+1. **Access code = path prefix.** The LAN URL is `http://<host>:8799/<code>/`; requests without the prefix get a plain 404. It defeats port scanners, but it is **not** a password
+2. **Single-user login.** After reaching `/<code>/` you need a username and password; local `127.0.0.1` requests skip login
+
+Details:
+
+- Passwords are stored as PBKDF2-HMAC-SHA256 (200k rounds, random salt) and never returned
+- Sessions are `HttpOnly`, `SameSite=Lax` cookies scoped to the code prefix, kept in memory only, 24 hours by default
+- Repeated failures lock the client IP (5 tries / 30 minutes by default); without a password, remote access is refused
+
+## Languages and themes
+
+Simplified Chinese / Traditional Chinese / English / Japanese, switched under **Settings → Appearance → Language** and remembered; the default follows the OS locale. Themes: light / dark / system, with quick pickers at the bottom of the sidebar.
+
+![日本語](docs/overview-ja.png)
 
 ![Dark](docs/overview-dark-en.png)
 
 ![Narrow window](docs/responsive-en.png)
 
-## Packaging (zip release)
+![Sidebar quick settings](docs/sidebar-quick-en.png)
 
-Ship it without asking users to install Python:
+Mechanically: Chinese is the source copy, the other locales are `"Chinese source" → "translation"` dictionaries in `web/i18n/<locale>.json`; rendered text nodes and `placeholder`/`title`/`aria-label` are replaced in place, and a `MutationObserver` keeps translating later output.
+
+## Data and privacy
+
+- No models, runtimes, logs or secrets are committed
+- `data\` is created locally: settings, logs, run configs, WebView2 data; it is gitignored
+- It contains the access code, API key and session state — never commit it
+- The server binds `127.0.0.1` unless LAN access is explicitly enabled
+
+## Running from source
+
+```powershell
+python -m pip install pywebview        # for the built-in window; without it the launcher falls back to Edge
+python -m launcher.main                # or .\run.ps1 / start.bat
+```
+
+`run.ps1 -NoWindow` starts the server only; `python -m launcher.main --port 8799 --no-window` does the same.
+
+## Build and release
+
+Releases are a zip containing a self-contained single-file exe and two empty folders:
 
 ```powershell
 python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
-# -> dist\BasaltLauncher-v<version>-windows-x64.zip (~13.8 MB, includes the WebView2 bridge)
+# -> dist\BasaltLauncher-v<version>-windows-x64.zip (~13.8 MB)
 ```
 
-Publish to the workspace (exe only, no sources):
+Exe only: `tools\build.ps1`. Deploy to a local workspace: `tools\deploy.ps1 -Exe`.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Exe
-```
+### Verifying downloads
 
-Notes:
-
-- The launcher itself has **no runtime dependency**: the exe embeds CPython
-- The **engine still needs Python** with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`, because `basalt.exe serve` is a separate process. Settings → self-check → **Engine deps · Python** lists what is missing and how to install it
-- The exe is unsigned, so SmartScreen may show "unknown publisher" on first run
-
-## Verifying downloads (the app is not code-signed)
-
-Releases are **unsigned**, self-contained single-file exes shipped inside a zip. SmartScreen shows "unknown publisher" for any new file with no download reputation — choose "Run anyway"; it is not an error caused by the missing signature.
-
-To check that a download is intact and built from this repository:
-
-**1. Compare SHA256**
+Releases are unsigned; SmartScreen shows "unknown publisher" on first run — choose "Run anyway". To verify integrity:
 
 ```powershell
 Get-FileHash .\BasaltLauncher-v<version>-windows-x64.zip -Algorithm SHA256
 ```
 
-It must match the `SHA256SUMS.txt` attached to the release.
-
-**2. Verify build provenance**
+Compare with `SHA256SUMS.txt` on the release, and verify provenance:
 
 ```bash
 gh attestation verify BasaltLauncher-v<version>-windows-x64.zip --repo Hjialiang/basalt-launcher
 ```
 
-**3. Build it yourself** (strongest)
-
-```powershell
-python -m pip install pyinstaller pywebview
-powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
-powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
-```
-
-Releases are produced by `.github/workflows/release.yml`: pushing a `v*` tag builds on a clean Windows runner, writes `SHA256SUMS.txt`, attaches a build-provenance attestation and publishes the release. Local builds never enter the repo (`dist/` is ignored).
-
-> The maintainer can additionally sign `SHA256SUMS.txt` with GPG or minisign (the checksum script prints the exact command) and publish the public key in this README, so that the hash itself cannot be swapped. Not done yet.
->
-> To publish on winget: `packaging/winget/Hjialiang.BasaltLauncher.yaml` is the manifest template — fill in version, URL and SHA256, then submit to `microsoft/winget-pkgs`.
-
-## Repository vs workspace
-
-Source and the running copy live in separate folders:
-
-| Path | Role | Contents |
-| --- | --- | --- |
-| `C:\AI-Models\git\basalt-launcher` | **repo** (git) | sources, docs, screenshots, dev tools; commit here only |
-| `C:\AI-Models\BasaltLauncher` | **workspace** (deploy + run) | `BasaltLauncher.exe` or a copy of the sources + `data\` (settings, logs, run configs, WebView2 data; `edge-profile` only if Edge fallback is used) + README in both languages + shortcuts; no `.git` |
-
-Deploy after changing code:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\deploy.ps1
-# or another target
-powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Target D:\Basalt\launcher
-```
-
-It copies source files only (`app.py`, `launcher/`, `web/`, scripts and docs) and never touches `data\` or `*.lnk`. Repo-only folders such as `docs/` or `tools/` are removed from the workspace if present, and the script refuses to deploy into a git repository.
+The release workflow lives in `.github/workflows/release.yml`: pushing a `v*` tag builds on a clean Windows runner, writes SHA256SUMS, attaches build provenance and publishes the release. The winget manifest is at `packaging/winget/Hjialiang.BasaltLauncher.yaml`.
 
 ## Project layout
 
 ```
 app.py                 entry point
-launcher/              api, auth, engine, engines, window, fixers, models, planner, telemetry, probe, settings, hub, net, pyenv
-web/                   index.html, app.js, style.css, login.*, i18n.js, i18n/*.json, icons
-tools/                 build.ps1, package.ps1, deploy.ps1, regression.py, extract_i18n.py, make_icon.py
+launcher/
+  main.py              server + single instance + watchdog + window dispatch
+  window.py            window layer (WebView2 / Edge / browser fallback)
+  api.py               HTTP routes, static files, login gate
+  auth.py              password hashing, sessions, lockout
+  engine.py            engine process, config, logs, state
+  engines.py           engine repository, version scan, download/install
+  fixers.py            one-click Python / CUDA repair
+  models.py            .basalt scanning and validation
+  planner.py           footprint estimate (VRAM/RAM/disk)
+  telemetry.py         CPU/RAM/disk/GPU/engine metrics
+  probe.py             self-check
+  settings.py          settings and paths
+  hub.py               popular model lists
+  net.py               LAN address and firewall
+  pyenv.py             Python discovery
+web/                   index.html, app.js, style.css, i18n, icons
+tools/                 build.ps1, package.ps1, deploy.ps1, regression.py, ...
+packaging/winget/      winget manifest
 docs/                  screenshots
 ```
 
-## Development
+## Development and regression
 
-- New UI text goes in as Chinese in `index.html` / `app.js`; run `python tools/extract_i18n.py` to refresh the list, then add entries to `web/i18n/*.json`.
-- Adding a locale: copy `en.json`, translate, then extend `LOCALES` in `web/i18n.js` and the dropdown in Settings.
-- Regression: `python tools/regression.py` (launcher running, engine available) — 49 checks across API, settings, the four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling (49 checks).
-- Icons: `python tools/make_icon.py`.
-
-## Privacy
-
-No models, runtimes, logs or secrets are committed. Screenshots use a demo access code and demo API key, both revoked before publishing. The launcher binds `127.0.0.1` unless you explicitly enable LAN access.
+- UI text: Chinese is the source; run `python tools/extract_i18n.py` to list new strings, then add them to `web/i18n/*.json`
+- New locale: copy `en.json`, translate, extend `LOCALES` in `web/i18n.js` and the Settings dropdown
+- Regression: `python tools/regression.py` (launcher running, engine available) — 49 checks across the API, settings, four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling
+- Icons: `python tools/make_icon.py`
 
 ## License
 
