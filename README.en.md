@@ -61,6 +61,8 @@ Engine and model side by side: version, pid, port, uptime, size, context, KV, lo
 - **Local zip install**: pick a zip, no manual extraction needed
 - **Removal**: drop the record only, or delete the files too
 
+![Engine management](docs/engines-en.png)
+
 ### Models
 
 Scans model folders for `.basalt` packs, imports them manually, sets the current model, reveals the file, removes it. Paths only — no network downloads.
@@ -108,6 +110,8 @@ WebView2 window → Edge app window → default browser
 ```
 
 Closing the window exits the launcher (and stops the engine according to the close setting). Launching again focuses the existing window instead of starting a second server.
+
+![Settings · window](docs/settings-window-en.png)
 
 ## Engine and Python dependencies
 
