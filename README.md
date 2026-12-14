@@ -1,5 +1,6 @@
 # Basalt 启动器
 
+[![version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [简体中文](README.md) · [English](README.en.md)
 
 给 [Basalt](https://github.com/jesdga95/basalt) 推理引擎做的本地图形启动器：管模型、配启动参数、看硬件与引擎指标、开局域网访问。**不含对话产品功能**——对话交给你的 Agent / 客户端，用这里给出的 `http://127.0.0.1:8080/v1` 接入。
@@ -7,6 +8,33 @@
 界面用 Python 标准库起一个本地 HTTP 服务，再用 **WebView2 内置窗口**打开：不加载浏览器插件、不弹首次运行/导入向导、不产生独立的 Edge 配置目录。没装 WebView2 Runtime（机器极简）时自动回退到 Edge 应用窗口，再不行用默认浏览器。
 
 > 窗口方式可在「设置 → 窗口」里切换：内置窗口 / Edge 应用窗口 / 默认浏览器标签 / 不自动打开。
+
+## 下载安装（推荐）
+
+最新版本 **v0.3.0**：[下载发行包](https://github.com/Hjialiang/basalt-launcher/releases/latest) · [更新日志](https://github.com/Hjialiang/basalt-launcher/releases)
+
+1. 下载 `BasaltLauncher-v0.3.0-windows-x64.zip`
+2. 解压到任意可写目录（不要放 `C:\Program Files`，除非用管理员运行）
+3. 双击 `BasaltLauncher\BasaltLauncher.exe`
+
+```
+BasaltLauncher\
+├─ BasaltLauncher.exe    内置 Python 运行时，不需要装 Python
+├─ data\                 首次运行后写入设置/日志/WebView2 数据
+└─ engines\              引擎版本装在这里（默认仓库）
+```
+
+- 内置窗口需要 **WebView2 Runtime**（Windows 11 自带，Windows 10 随 Edge 安装）；缺失时自动回退 Edge 应用窗口，再不行用默认浏览器
+- 只有引擎 `basalt.exe serve` 需要 Python 3.10+ 和依赖，自检里可以一键修复
+- 未签名，SmartScreen 提示「未知发布者」时选「仍要运行」
+
+### 0.3.0 亮点
+
+- **WebView2 内置窗口**：不再拉起整个 Edge，不加载插件、不弹首次运行/导入提示；窗口方式可切换
+- **引擎管理**：默认 `engines\` 仓库、版本探测与切换、检查更新、镜像下载、zip 安装、删除旧版本
+- **自检一键修复**：Python / CUDA 带进度条修复；uv 管理的 Python 自动建 `.venv`
+- **设置自动保存**：改哪存哪
+- **zip 发行包**：带 SHA256 与 GitHub 构建溯源
 
 ![概览](docs/overview.png)
 
@@ -38,21 +66,23 @@
 
 ## 环境要求
 
-- Windows 10/11（用到了命名互斥体、HKCU 自启、netsh 防火墙、WebView2 Runtime；WebView2 随 Edge 自带）
-- Python 3.10+（系统装的即可，不自带运行时）。引擎需要的库要装到同一个 Python 里：
+- Windows 10/11（命名互斥体、HKCU 自启、netsh 防火墙、WebView2 Runtime；WebView2 随 Edge 自带）
+- **运行发行版不需要 Python**：exe 内置 CPython 运行时
+- **引擎需要 Python 3.10+**（建议 3.12），并装好引擎依赖：
   ```powershell
   python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
   ```
-  启动器自己只用标准库；上面这些是引擎 `basalt.exe serve` 的依赖，「设置 → 启动器自检」会显示依赖是否齐全。
+  `basalt.exe serve` 是独立进程；「设置 → 启动器自检」会显示依赖是否齐全，也可以点「一键安装/修复」。
 - Basalt 引擎（`basalt.exe`，从上游取；已验证 0.7.1 / 0.7.3）与一个 `.basalt` 模型包
 - NVIDIA Blackwell 显卡（Basalt 引擎的要求，不是启动器的要求）
 
-## 快速开始
+## 从源码运行（开发）
 
-1. 把 Basalt 解压到任意目录，例如 `D:\AI\basalt-v0.7.1-windows-x64`。
-2. 把启动器放进去（或放在旁边）。启动器会依次尝试：`<启动器>\engine`、`<启动器>\basalt*`、`<上级目录>\basalt*` 里的 `bin\basalt.exe`。
-3. 模型 `.basalt` 放在 `<启动器>\models`、`<上级目录>\basalt_model` / `models` / `image` 任一目录，或稍后手动导入。
-4. 启动：
+发行版用户直接用上面的 zip 即可，不需要这一节。
+
+1. 把 Basalt 解压到任意目录，例如 `D:\AI\basalt-v0.7.3-windows-x64`；也可以在「设置 → 引擎目录」里直接指向它。
+2. 模型 `.basalt` 放在任意目录，稍后在「模型管理」里导入即可。
+3. 启动：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1            # 带控制台
@@ -125,9 +155,9 @@ powershell -ExecutionPolicy Bypass -File .\run.ps1 -NoWindow  # 只起服务，�
 发行版是一个 zip 包，里面是自包含的单文件 exe，外加两个空目录：
 
 ```powershell
-python -m pip install pyinstaller
+python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
-# 产物：dist\BasaltLauncher-v<版本>-windows-x64.zip（约 9 MB）
+# 产物：dist\BasaltLauncher-v<版本>-windows-x64.zip（约 13.8 MB，含 WebView2 桥接）
 ```
 
 压缩包结构：
@@ -176,7 +206,7 @@ gh attestation verify BasaltLauncher-v<版本>-windows-x64.zip --repo Hjialiang/
 **3. 自己从源码构建**（最彻底）
 
 ```powershell
-python -m pip install pyinstaller
+python -m pip install pyinstaller pywebview
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
 powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
 ```
@@ -194,7 +224,7 @@ powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
 | 位置 | 角色 | 内容 |
 | --- | --- | --- |
 | `C:\AI-Models\git\basalt-launcher` | **代码仓库**（git） | 源码、文档、截图、开发工具；只在这里提交 |
-| `C:\AI-Models\basalt-launcher` | **工作区**（部署 + 运行） | `BasaltLauncher.exe` 或源码副本 + `data\`（设置/日志/运行配置/Edge 配置）+ 中英 README + 快捷方式；没有 `.git` |
+| `C:\AI-Models\BasaltLauncher` | **工作区**（部署 + 运行） | `BasaltLauncher.exe` 或源码副本 + `data\`（设置/日志/运行配置/WebView2 数据；回退 Edge 时才有 `edge-profile`）+ 中英 README + 快捷方式；没有 `.git` |
 
 改完代码后同步到工作区：
 
@@ -213,10 +243,13 @@ powershell -ExecutionPolicy Bypass -File tools\deploy.ps1 -Target D:\Basalt\laun
 ```
 app.py                 入口（按路径执行也能找到包）
 launcher/
-  main.py              服务 + 窗口 + 单实例 + 心跳看门狗
+  main.py              服务 + 单实例 + 心跳看门狗 + 窗口调度
+  window.py            窗口层（WebView2 内置 / Edge / 默认浏览器回退）
   api.py               HTTP 路由、静态页面、登录闸门
   auth.py              密码散列、会话、失败锁定
   engine.py            引擎进程、配置生成、日志、状态
+  engines.py           引擎仓库、版本扫描、下载/安装/切换
+  fixers.py            一键修复 Python / CUDA
   models.py            .basalt 扫描与校验
   planner.py           占用预估（显存/内存/硬盘）
   telemetry.py         CPU/内存/磁盘/GPU/引擎指标
@@ -237,6 +270,7 @@ packaging/winget/
   Hjialiang.BasaltLauncher.yaml   winget 清单模板
 tools/
   build.ps1            打包单文件 exe（PyInstaller）
+  package.ps1          打包 zip（exe + 空 data/engines）
   checksums.ps1        生成 SHA256SUMS.txt
   deploy.ps1           同步到工作区（-Exe 发布形态）
   regression.py        接口/权限/引擎回归测试
@@ -261,14 +295,14 @@ python tools/extract_i18n.py      # 生成 tools/i18n-source.json（新增的句
 python tools/regression.py        # 需要启动器在跑、引擎可用
 ```
 
-覆盖 43 项：接口可用性、设置保存、四种语言、引擎启停、对话统计、局域网 404/401/登录/退出、失败锁定与解除。
+覆盖 49 项：接口可用性、设置保存、四种语言、引擎启停、对话统计、局域网 404/401/登录/退出、失败锁定与解除。
 
 **图标**：`python tools/make_icon.py`。
 
 ## 数据与隐私
 
 - 仓库不含任何模型、运行时、日志或密钥
-- `data\`（设置、日志、运行配置、Edge 配置）在本机生成，已被忽略
+- `data\`（设置、日志、运行配置、WebView2 数据）在本机生成，已被忽略
 - 截图里的访问码与 API Key 是演示值，已在发布前作废
 - 启动器只在 `127.0.0.1` 上起服务；只有你在设置里显式开启「局域网访问」才会监听 `0.0.0.0`
 

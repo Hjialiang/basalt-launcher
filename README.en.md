@@ -1,5 +1,6 @@
 # Basalt Launcher
 
+[![version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [English](README.en.md) · [简体中文](README.md)
 
 A local GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when you want to.
@@ -9,6 +10,33 @@ It ships no chat product — point your own agent or client at `http://127.0.0.1
 The launcher is a small local HTTP server written with the Python standard library only, opened in a WebView2 window (no browser extensions, no first-run/import prompts, no separate Edge profile). If the WebView2 runtime is missing it falls back to an Edge app window, then the default browser.
 
 > The window mode can be changed under Settings → Window: built-in WebView2, Edge app window, default browser tab, or do not open.
+
+## Install (release build)
+
+Latest: **v0.3.0** — [download](https://github.com/Hjialiang/basalt-launcher/releases/latest) · [release notes](https://github.com/Hjialiang/basalt-launcher/releases)
+
+1. Download `BasaltLauncher-v0.3.0-windows-x64.zip`
+2. Extract it to a writable folder (avoid `C:\Program Files` unless running as admin)
+3. Run `BasaltLauncher\BasaltLauncher.exe`
+
+```
+BasaltLauncher\
+├─ BasaltLauncher.exe    bundles CPython; no Python install needed
+├─ data\                 settings/logs/WebView2 data, created on first run
+└─ engines\              engine versions live here (default repository)
+```
+
+- The built-in window needs the **WebView2 Runtime** (bundled with Windows 11; installed with Edge on Windows 10). If it is missing, the launcher falls back to an Edge app window, then the default browser
+- Only the engine (`basalt.exe serve`) needs Python 3.10+ and its dependencies; Self-check can install/repair them
+- The exe is unsigned; choose "Run anyway" if SmartScreen warns
+
+### Highlights in 0.3.0
+
+- **WebView2 window** — no extra Edge, no extensions, no first-run/import prompts; window modes are configurable
+- **Engine management** — `engines\` repository, version switch, update checks, mirror downloads, zip install, removal
+- **One-click repair** — Python/CUDA fixes with progress; uv-managed Pythons get an isolated `.venv`
+- **Auto-save** — every setting is saved as you change it
+- **zip releases** — SHA256 checksums and GitHub build provenance
 
 ![Overview](docs/overview-en.png)
 
@@ -36,22 +64,22 @@ Mechanically: Chinese is the source copy and the other locales are `"Chinese sou
 ## Requirements
 
 - Windows 10/11 (named mutex, HKCU autostart, netsh firewall rules, WebView2 runtime; ships with Edge)
-- Python 3.10+ installed system-wide (no bundled runtime). The engine's libraries must be
-  installed into that same Python:
+- **No Python is needed to run the release**: the exe embeds CPython
+- **The engine needs Python 3.10+** (3.12 recommended) with:
   ```powershell
   python -m pip install numpy jinja2 pyyaml regex tqdm pillow pypdf psutil
   ```
-  The launcher itself only uses the standard library; those packages are for `basalt.exe serve`, and
-  Self-check reports whether they are present.
+  `basalt.exe serve` is a separate process; Self-check reports missing packages and can install them.
 - The Basalt engine (`basalt.exe`); verified with 0.7.1 and 0.7.3, plus a `.basalt` model pack
 - An NVIDIA Blackwell GPU — that is Basalt's requirement, not the launcher's
 
-## Quick start
+## Running from source (development)
 
-1. Unpack Basalt somewhere, e.g. `D:\AI\basalt-v0.7.1-windows-x64`.
-2. Put the launcher next to it (or inside it). It looks for `bin\basalt.exe` under `<launcher>\engine`, `<launcher>\basalt*`, then `<parent>\basalt*`.
-3. Drop a `.basalt` pack into `<launcher>\models`, `<parent>\basalt_model`, `<parent>\models` or `<parent>\image`, or import it later.
-4. Run:
+Most users should use the release zip above.
+
+1. Unpack Basalt somewhere, e.g. `D:\AI\basalt-v0.7.3-windows-x64`, or point Settings → Engine directory at it.
+2. Keep `.basalt` packs anywhere and import them under Models.
+3. Run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\run.ps1            # with console
@@ -95,14 +123,14 @@ Dark theme and narrow window:
 
 ![Narrow window](docs/responsive-en.png)
 
-## Packaging (single-file exe)
+## Packaging (zip release)
 
 Ship it without asking users to install Python:
 
 ```powershell
-python -m pip install pyinstaller
-powershell -ExecutionPolicy Bypass -File tools\build.ps1
-# -> dist\BasaltLauncher.exe (~9 MB, bundles the CPython runtime and web/ assets)
+python -m pip install pyinstaller pywebview
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
+# -> dist\BasaltLauncher-v<version>-windows-x64.zip (~13.8 MB, includes the WebView2 bridge)
 ```
 
 Publish to the workspace (exe only, no sources):
@@ -119,14 +147,14 @@ Notes:
 
 ## Verifying downloads (the app is not code-signed)
 
-Releases are **unsigned**, self-contained single-file exes. SmartScreen shows "unknown publisher" for any new file with no download reputation — choose "Run anyway"; it is not an error caused by the missing signature.
+Releases are **unsigned**, self-contained single-file exes shipped inside a zip. SmartScreen shows "unknown publisher" for any new file with no download reputation — choose "Run anyway"; it is not an error caused by the missing signature.
 
 To check that a download is intact and built from this repository:
 
 **1. Compare SHA256**
 
 ```powershell
-Get-FileHash .\BasaltLauncher.exe -Algorithm SHA256
+Get-FileHash .\BasaltLauncher-v<version>-windows-x64.zip -Algorithm SHA256
 ```
 
 It must match the `SHA256SUMS.txt` attached to the release.
@@ -134,14 +162,14 @@ It must match the `SHA256SUMS.txt` attached to the release.
 **2. Verify build provenance**
 
 ```bash
-gh attestation verify BasaltLauncher.exe --repo Hjialiang/basalt-launcher
+gh attestation verify BasaltLauncher-v<version>-windows-x64.zip --repo Hjialiang/basalt-launcher
 ```
 
 **3. Build it yourself** (strongest)
 
 ```powershell
-python -m pip install pyinstaller
-powershell -ExecutionPolicy Bypass -File tools\build.ps1
+python -m pip install pyinstaller pywebview
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
 powershell -ExecutionPolicy Bypass -File tools\checksums.ps1
 ```
 
@@ -158,7 +186,7 @@ Source and the running copy live in separate folders:
 | Path | Role | Contents |
 | --- | --- | --- |
 | `C:\AI-Models\git\basalt-launcher` | **repo** (git) | sources, docs, screenshots, dev tools; commit here only |
-| `C:\AI-Models\basalt-launcher` | **workspace** (deploy + run) | `BasaltLauncher.exe` or a copy of the sources + `data\` (settings, logs, run configs, Edge profile) + README in both languages + shortcuts; no `.git` |
+| `C:\AI-Models\BasaltLauncher` | **workspace** (deploy + run) | `BasaltLauncher.exe` or a copy of the sources + `data\` (settings, logs, run configs, WebView2 data; `edge-profile` only if Edge fallback is used) + README in both languages + shortcuts; no `.git` |
 
 Deploy after changing code:
 
@@ -174,9 +202,9 @@ It copies source files only (`app.py`, `launcher/`, `web/`, scripts and docs) an
 
 ```
 app.py                 entry point
-launcher/              api, auth, engine, models, planner, telemetry, probe, settings, hub, net, pyenv
+launcher/              api, auth, engine, engines, window, fixers, models, planner, telemetry, probe, settings, hub, net, pyenv
 web/                   index.html, app.js, style.css, login.*, i18n.js, i18n/*.json, icons
-tools/                 regression.py, extract_i18n.py, make_icon.py
+tools/                 build.ps1, package.ps1, deploy.ps1, regression.py, extract_i18n.py, make_icon.py
 docs/                  screenshots
 ```
 
@@ -184,7 +212,7 @@ docs/                  screenshots
 
 - New UI text goes in as Chinese in `index.html` / `app.js`; run `python tools/extract_i18n.py` to refresh the list, then add entries to `web/i18n/*.json`.
 - Adding a locale: copy `en.json`, translate, then extend `LOCALES` in `web/i18n.js` and the dropdown in Settings.
-- Regression: `python tools/regression.py` (launcher running, engine available) — 43 checks across API, settings, the four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling.
+- Regression: `python tools/regression.py` (launcher running, engine available) — 49 checks across API, settings, the four locales, engine start/stop, chat stats, LAN 404/401/login/logout and lockout handling (49 checks).
 - Icons: `python tools/make_icon.py`.
 
 ## Privacy
