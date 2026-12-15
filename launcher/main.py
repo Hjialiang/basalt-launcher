@@ -3,13 +3,10 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-import os
 import socket
-import subprocess
 import sys
 import time
 import urllib.request
-import webbrowser
 from pathlib import Path
 
 from . import api
@@ -170,6 +167,9 @@ def main(argv=None) -> int:
         if window_kind != "webview":
             # Edge / 浏览器模式下只能靠页面心跳判断窗口是否关闭
             watchdog = int(settings.get("watchdog_seconds") or 0)
+            if window_kind == "browser" and watchdog > 0:
+                # 后台标签页的定时器会被浏览器降频到约 1 分钟一次，阈值太小会误判为关窗
+                watchdog = max(watchdog, 120)
             started = time.time()
             while True:
                 time.sleep(1.0)

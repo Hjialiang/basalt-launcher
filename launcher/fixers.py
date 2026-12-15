@@ -264,6 +264,7 @@ def _fix_python(settings: dict) -> None:
         _log(_tail(out, 800))
         if code != 0:
             raise RuntimeError("winget 安装 Python 失败，请手动安装 Python 3.12+")
+        pyenv.invalidate()
         info = pyenv.resolve(force=True)
         if not info.get("path"):
             raise RuntimeError("Python 安装完成，但当前进程还看不到它；请重启启动器后再点一次")
@@ -284,6 +285,7 @@ def _fix_python(settings: dict) -> None:
                 raise RuntimeError(f"{exc}；自动建独立环境也失败：{venv_exc}") from venv_exc
             _progress(72, "在独立环境中安装依赖")
             _pip_install(python, settings, allow_user=False)
+        pyenv.invalidate()
         _progress(85, "校验依赖")
         info = pyenv.resolve(force=True)
         if not info.get("deps_ok"):

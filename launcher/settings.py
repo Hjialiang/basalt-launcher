@@ -70,6 +70,8 @@ DEFAULTS = {
     "modelscope_token": "",
 }
 
+WINDOW_MODES = ("webview", "edge", "browser", "none")
+
 SETTINGS_FILE = DATA_DIR / "settings.json"
 MODELS_FILE = DATA_DIR / "models.json"
 
@@ -212,12 +214,16 @@ def load() -> dict:
                 merged["engine_root"] = ""
         except OSError:
             pass
+    mode = str(merged.get("window_mode") or "webview").strip().lower()
+    merged["window_mode"] = mode if mode in WINDOW_MODES else "webview"
     return merged
 
 
 def save(settings: dict) -> dict:
     merged = copy.deepcopy(DEFAULTS)
     merged.update({k: v for k, v in settings.items() if k in merged})
+    mode = str(merged.get("window_mode") or "webview").strip().lower()
+    merged["window_mode"] = mode if mode in WINDOW_MODES else "webview"
     _write_json(SETTINGS_FILE, merged)
     return merged
 

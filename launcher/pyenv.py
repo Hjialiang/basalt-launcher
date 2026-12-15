@@ -131,6 +131,12 @@ def inspect(path: str) -> dict:
     return info
 
 
+def invalidate() -> None:
+    """清空探测缓存：刚装完依赖或新建了 venv 后需要立即重新检测。"""
+    _probed.clear()
+    _cache.update({"at": 0.0, "result": None})
+
+
 def resolve(force: bool = False) -> dict:
     """挑一个能用的 Python：优先依赖齐全，其次能运行。"""
     now = time.time()

@@ -69,6 +69,7 @@ def main():
     check("GET /api/session 本机免登录", status == 200 and sess.get("local") is True and sess.get("authenticated") is True)
 
     for path in ("/api/models", "/api/logs", "/api/detect", "/api/net", "/api/hw",
+                 "/api/window",
                  "/api/engine-stats", "/api/plan?model=" + urllib.parse.quote(settings.get("last_model") or ""),
                  "/api/scan-paths", "/api/data-dir", "/api/hot-models"):
         status, data = req(LOCAL + path, op)
@@ -80,12 +81,17 @@ def main():
         check("  引擎仓库路径非空", bool(engines.get("root")), str(engines.get("root")))
         check("  至少识别到一个引擎", len(engines.get("engines") or []) >= 1,
               f'{len(engines.get("engines") or [])} 个')
+    active_path = ((engines.get("active") or {}).get("path") or "") if status == 200 else ""
+    if active_path:
+        status, data = req(LOCAL + "/api/engines/remove", op, "POST", {"path": active_path})
+        check("移除当前引擎 -> 400", status == 400, f"{status}")
     status, data = req(LOCAL + "/api/engines/activate", op, "POST", {"path": r"C:\definitely\missing"})
     check("切换到不存在的引擎 -> 400", status == 400, f"{status}")
 
     status, models = req(LOCAL + "/api/models", op)
     entries = models.get("models") or []
     check("模型扫描有结果", len(entries) >= 1, f"{len(entries)} 个")
+    check("models 设置不含 auth_pass", "auth_pass" not in (models.get("settings") or {}))
     if entries:
         check("模型列表不再带 current 字段", "current" not in entries[0], "已移除")
         target = entries[0].get("path")

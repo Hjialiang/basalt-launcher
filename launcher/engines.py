@@ -342,6 +342,8 @@ def _fetch_json(url: str, etag: str = "") -> tuple[int, dict, str]:
         if exc.code == 304:
             return 304, {}, etag
         return exc.code, {}, etag
+    except Exception:      # noqa: BLE001 -- 网络不可用 / 超时
+        return 0, {}, etag
 
 
 def cached_update() -> dict:
@@ -369,6 +371,7 @@ def check_update(settings: dict, force: bool = False) -> dict:
         cache["checked_ts"] = time.time()
         cache["checked_at"] = time.strftime("%Y-%m-%d %H:%M")
         cache["error"] = ("GitHub 接口限流，请稍后再试" if status == 403
+                          else "检查失败（网络不可用）" if status == 0
                           else f"检查失败（HTTP {status}）")
         _write_json(UPDATE_FILE, cache)
         return cache
@@ -473,27 +476,35 @@ def _download_worker(settings: dict, version: str) -> None:
         DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
         for leftover in DOWNLOAD_DIR.glob("*.part"):
             leftover.unlink(missing_ok=True)
-        target = DOWNLOAD_DIR / (asset["name"] + ".part")
+        name = Path(asset["name"]).name
+        target = DOWNLOAD_DIR / (name + ".part")
         _set_state(phase="download", total=asset.get("size") or 0, message="下载中")
         started = time.time()
         done = 0
         digest = hashlib.sha256()
         req = urllib.request.Request(url, headers={"User-Agent": "basalt-launcher"})
         with urllib.request.urlopen(req, timeout=60) as resp, open(target, "wb") as fh:
-            total = int(resp.headers.get("Content-Length") or asset.get("size") or 0)
-            _set_state(total=total)
-            while True:
-                if STATE.get("cancel"):
-                    raise RuntimeError("已取消")
-                chunk = resp.read(1024 * 256)
-                if not chunk:
-                    break
-                fh.write(chunk)
-                digest.update(chunk)
-                done += len(chunk)
-                elapsed = max(0.001, time.time() - started)
-                _set_state(done=done, speed=done / elapsed)
-        final = DOWNLOAD_DIR / asset["name"]
+            _ACTIVE["resp"] = resp
+            try:
+                total = int(resp.headers.get("Content-Length") or asset.get("size") or 0)
+                _set_state(total=total)
+                while True:
+                    if STATE.get("cancel"):
+                        raise RuntimeError("已取消")
+                    reader = getattr(resp, "read1", resp.read)
+                    chunk = reader(1024 * 256)
+                    if not chunk:
+                        break
+                    fh.write(chunk)
+                    digest.update(chunk)
+                    done += len(chunk)
+                    elapsed = max(0.001, time.time() - started)
+                    _set_state(done=done, speed=done / elapsed)
+            finally:
+                _ACTIVE["resp"] = None
+        if STATE.get("cancel"):
+            raise RuntimeError("已取消")
+        final = DOWNLOAD_DIR / name
         target.replace(final)
         target = final
         expected = (asset.get("digest") or "").replace("sha256:", "")
@@ -556,8 +567,17 @@ def _install_zip(zip_path: Path, version: str, settings: dict) -> dict | None:
     if staging.exists():
         shutil.rmtree(staging, ignore_errors=True)
     staging.mkdir(parents=True, exist_ok=True)
+    target = None
     try:
         with zipfile.ZipFile(zip_path) as zf:
+            stage_root = staging.resolve()
+            for info in zf.infolist():
+                try:
+                    dest = (staging / info.filename).resolve()
+                except OSError:
+                    return None
+                if not dest.is_relative_to(stage_root):
+                    return None       # 压缩包里有 .. / 绝对路径，拒绝解压
             zf.extractall(staging)
         entries = [p for p in staging.iterdir()]
         base = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
@@ -570,6 +590,10 @@ def _install_zip(zip_path: Path, version: str, settings: dict) -> dict | None:
             target = root / f"basalt-v{version}-windows-{arch()}-{suffix}"
             suffix += 1
         shutil.move(str(base), str(target))
+    except Exception:      # noqa: BLE001 -- 损坏的 zip 等
+        if target is not None and target.exists() and target.is_dir():
+            shutil.rmtree(target, ignore_errors=True)
+        return None
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     info = probe(target, use_cache=False)

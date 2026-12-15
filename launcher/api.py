@@ -34,7 +34,7 @@ from . import autostart
 
 HEARTBEAT = {"t": time.time(), "seen": False}
 _MACHINE_CACHE = {"t": 0.0, "data": None}
-_VERSION_CACHE = {"t": 0.0, "value": ""}
+_VERSION_CACHE = {"t": 0.0, "value": "", "key": ""}
 _MODEL_CACHE: dict = {}
 _SERVER: ThreadingHTTPServer | None = None
 
@@ -95,10 +95,14 @@ def machine_info() -> dict:
 def engine_version(settings: dict) -> str:
     """basalt.exe --version 的版本号（缓存 60 秒）。"""
     now = time.time()
-    if _VERSION_CACHE["value"] and now - _VERSION_CACHE["t"] < 60:
-        return _VERSION_CACHE["value"]
     version = ""
     exe = cfg.engine_bin(settings)
+    try:
+        key = f"{exe}::{exe.stat().st_mtime_ns}" if exe.exists() else ""
+    except OSError:
+        key = ""
+    if _VERSION_CACHE["value"] and _VERSION_CACHE.get("key") == key and now - _VERSION_CACHE["t"] < 60:
+        return _VERSION_CACHE["value"]
     if exe.exists():
         try:
             proc = subprocess.run([str(exe), "--version"], capture_output=True, text=True,
@@ -109,7 +113,7 @@ def engine_version(settings: dict) -> str:
                 version = raw[0].strip().lstrip("v")
         except Exception:      # noqa: BLE001
             version = ""
-    _VERSION_CACHE.update({"t": now, "value": version})
+    _VERSION_CACHE.update({"t": now, "value": version, "key": key})
     return version
 
 
@@ -337,8 +341,13 @@ class Handler(BaseHTTPRequestHandler):
             rel = "index.html"
         elif rel in ("login", "login/"):
             rel = "login.html"
-        target = (cfg.WEB_DIR / rel).resolve()
-        if not str(target).startswith(str(cfg.WEB_DIR.resolve())) or not target.is_file():
+        try:
+            target = (cfg.WEB_DIR / rel).resolve()
+            inside = target.is_relative_to(cfg.WEB_DIR.resolve())
+        except OSError:
+            self.send_error(404, "not found")
+            return
+        if not inside or not target.is_file():
             self.send_error(404, "not found")
             return
         ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
@@ -426,7 +435,8 @@ class Handler(BaseHTTPRequestHandler):
             })
             return
         if path == "/api/models":
-            self._json({"ok": True, "models": mod.scan(settings), "settings": settings})
+            self._json({"ok": True, "models": mod.scan(settings),
+                        "settings": public_settings(settings)})
             return
         if path == "/api/window":
             ok, info = winmod.native_available()
@@ -737,8 +747,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/engines/remove":
             target = str(body.get("path") or "").strip()
             delete_files = bool(body.get("delete_files"))
-            active = str((settings or {}).get("engine_dir") or "")
-            if target and Path(target).exists() and Path(target).resolve() == Path(active).resolve():
+            active = ""
+            if (settings or {}).get("engine_dir"):
+                try:
+                    active = str(cfg.resolve_engine_dir(settings))
+                except OSError:
+                    active = ""
+            if target and active and Path(target).exists() \
+                    and Path(target).resolve() == Path(active).resolve():
                 self._json({"ok": False, "error": "这是当前引擎，先切到别的版本再删除"}, 400)
                 return
             if eng.manager.running():

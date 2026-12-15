@@ -89,6 +89,8 @@ def app_windows() -> list:
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def callback(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
         length = user32.GetWindowTextLengthW(hwnd)
         if length:
             buf = ctypes.create_unicode_buffer(length + 1)
@@ -249,18 +251,15 @@ def open_native(url: str, settings: dict) -> None:
     phys_h = min(int(height * scale), max(600, screen_h - 80))
     wv.create_window(
         TITLE, url,
-        width=phys_w, height=phys_h, min_size=(900, 600),
+        width=phys_w, height=phys_h,
+        min_size=(int(900 * scale), int(600 * scale)),
         background_color="#f7f8fa",
     )
     log(f"窗口模式：内置 WebView2（DPI {dpi_scale():.2f}，窗口 {phys_w}x{phys_h}）")
-    try:
-        if icon.is_file():
-            wv.start(private_mode=False, storage_path=str(storage), icon=str(icon))
-        else:
-            wv.start(private_mode=False, storage_path=str(storage))
-    except Exception as exc:      # noqa: BLE001
-        log(f"内置窗口启动失败：{exc}")
-        raise
+    if icon.is_file():
+        wv.start(private_mode=False, storage_path=str(storage), icon=str(icon))
+    else:
+        wv.start(private_mode=False, storage_path=str(storage))
 
 
 def open_window(url: str, settings: dict) -> str:
@@ -282,8 +281,12 @@ def open_window(url: str, settings: dict) -> str:
     if mode == "webview":
         ok, why = native_available()
         if ok:
-            open_native(url, settings)
-            return "webview"
-        log(f"内置窗口不可用（{why}），改用 Edge 应用窗口")
+            try:
+                open_native(url, settings)
+                return "webview"
+            except Exception as exc:      # noqa: BLE001
+                log(f"内置窗口启动失败（{exc}），改用 Edge 应用窗口")
+        else:
+            log(f"内置窗口不可用（{why}），改用 Edge 应用窗口")
 
     return open_edge(url, settings)
