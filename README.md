@@ -1,6 +1,6 @@
 # Basalt 启动器
 
-[![version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
+[![version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [简体中文](README.md) · [English](README.en.md)
 
 给 [Basalt](https://github.com/jesdga95/basalt) 推理引擎做的 Windows 图形启动器：管理引擎版本、挑选 `.basalt` 模型、调启动参数、看硬件与引擎指标，需要时开局域网访问。**它不提供对话产品**——对话交给你的 Agent 或客户端，用界面给出的 `http://127.0.0.1:8080/v1` 接入。
@@ -12,14 +12,14 @@
 - **一个 exe，开箱即用**：内置 Python 运行时，用户机器不需要装 Python
 - **窗口干净**：无浏览器 UI、无插件、无首启弹窗；内置窗口 / Edge / 浏览器 / 不打开四种方式可切
 - **引擎全生命周期**：默认 `engines\` 仓库、版本探测与切换、检查更新、镜像下载、zip 安装、删除旧版本
-- **自检能修**：Python 依赖、CUDA/cuBLAS 缺失都能一键修复，带进度条；uv 管理的 Python 会自动建独立 `.venv`
+- **自检能修**：Python 依赖、CUDA/cuBLAS 缺失都能一键修复，带进度条；带 `uv.lock` 的引擎会用引擎目录自己的 `.venv` 按锁定版本安装
 - **设置改哪存哪**：不用再和「保存」按钮搏斗
 
 ## 下载安装
 
-最新版本：**[v0.3.0](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
+最新版本：**[v0.3.2](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
 
-1. 下载 `BasaltLauncher-v0.3.0-windows-x64.zip`
+1. 下载 `BasaltLauncher-v0.3.2-windows-x64.zip`
 2. 解压到任意可写目录（不要放 `C:\Program Files`，除非用管理员运行）
 3. 双击 `BasaltLauncher\BasaltLauncher.exe`
 
@@ -35,7 +35,7 @@ BasaltLauncher\
 几个提醒：
 
 - 内置窗口需要 **WebView2 Runtime**。Windows 11 自带；Windows 10 随 Edge 安装。缺失时自动回退到 Edge 应用窗口，再不行用默认浏览器，功能不受影响
-- 只有引擎 `basalt.exe serve` 需要 Python 3.10+ 和依赖；缺什么自检会列出来，也可以直接点「一键安装/修复」
+- 只有引擎 `basalt.exe serve` 需要 Python 3.12+ 和依赖；缺什么或版本与 `uv.lock` 不一致，自检会列出来，也可以直接点「一键安装/修复」
 - 发行包未签名，SmartScreen 提示「未知发布者」时选「仍要运行」
 
 ## 界面
@@ -126,7 +126,7 @@ engines\
 ```
 
 - 已验证引擎版本：0.7.1 / 0.7.3
-- 引擎需要 Python 3.10+（建议 3.12），依赖：`numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`
+- 引擎需要 Python 3.12+，依赖：`numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`；引擎 0.8.0 起会按自带的 `uv.lock` 严格校验版本，启动器的一键修复会在引擎目录建 `.venv` 并安装锁定版本
 - 引擎还要 CUDA 13 运行库与 cuBLAS（`cublas64_13.dll`、`cublasLt64_13.dll`）；缺了会以 `-1073741515` 退出
 - 这些都由「设置 → 启动器自检」检查，缺 Python / 缺 CUDA 可以直接一键修复
 

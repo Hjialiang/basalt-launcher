@@ -1,6 +1,6 @@
 # Basalt Launcher
 
-[![version](https://img.shields.io/badge/version-0.3.0-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
+[![version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [English](README.en.md) · [简体中文](README.md)
 
 A Windows GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage engine versions, pick `.basalt` model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when needed. **It is not a chat product** — point your own agent or client at `http://127.0.0.1:8080/v1`.
@@ -12,14 +12,14 @@ Since 0.3.0 the UI runs in a **WebView2 window**: no extra Edge instance, no bro
 - **One exe, ready to run** — CPython is bundled; nothing to install
 - **Clean window** — no browser chrome, extensions or first-run popups; built-in / Edge / browser / do-not-open modes
 - **Full engine lifecycle** — `engines\` repository, version switch, update checks, mirror downloads, zip install, removal
-- **Self-check that repairs** — Python and CUDA/cuBLAS problems fixed in one click with progress; uv-managed Pythons get an isolated `.venv`
+- **Self-check that repairs** — Python and CUDA/cuBLAS problems fixed in one click with progress; engines with `uv.lock` get their own `.venv` at the pinned versions
 - **Auto-save** — every setting is stored as you change it
 
 ## Install
 
-Latest: **[v0.3.0](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
+Latest: **[v0.3.2](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
 
-1. Download `BasaltLauncher-v0.3.0-windows-x64.zip`
+1. Download `BasaltLauncher-v0.3.2-windows-x64.zip`
 2. Extract to a writable folder (avoid `C:\Program Files` unless running as admin)
 3. Run `BasaltLauncher\BasaltLauncher.exe`
 
@@ -35,7 +35,7 @@ Install or select an engine under **Engine management**, import a `.basalt` pack
 Notes:
 
 - The built-in window needs the **WebView2 Runtime** (bundled with Windows 11; installed with Edge on Windows 10). If missing, the launcher falls back to an Edge app window, then the default browser
-- Only the engine (`basalt.exe serve`) needs Python 3.10+ and its dependencies; Self-check lists what is missing and can install it
+- Only the engine (`basalt.exe serve`) needs Python 3.12+ and its dependencies; Self-check lists what is missing or differs from `uv.lock`, and can install it
 - The exe is unsigned; choose "Run anyway" if SmartScreen warns
 
 ## Interface
@@ -126,7 +126,7 @@ engines\
 ```
 
 - Verified engine versions: 0.7.1 / 0.7.3
-- The engine needs Python 3.10+ (3.12 recommended) with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`
+- The engine needs Python 3.12+ with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`; since engine 0.8.0 it verifies versions against its bundled `uv.lock`, and the launcher's one-click repair builds the engine's own `.venv` at those pinned versions
 - It also needs the CUDA 13 runtime and cuBLAS (`cublas64_13.dll`, `cublasLt64_13.dll`); without them it exits with `-1073741515`
 - Settings → Self-check verifies all of this and can repair missing Python or CUDA
 
