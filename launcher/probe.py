@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import platform
 import re
@@ -117,6 +118,45 @@ def cuda_info() -> dict:
         result["cublas"] = False
         result["cublas_dir"] = ""
     return result
+
+
+def _engine_pins(engine: Path) -> dict[str, str]:
+    """引擎 pyproject.toml 里 [project] dependencies 的精确版本（x==y）。"""
+    pyproject = engine / "pyproject.toml"
+    if not pyproject.is_file():
+        return {}
+    try:
+        text = pyproject.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    match = re.search(r"(?ms)^\[project\].*?^dependencies\s*=\s*\[(.*?)^\]", text)
+    if not match:
+        return {}
+    return {name.replace("-", "_"): ver
+            for name, ver in re.findall(r'"([A-Za-z0-9_.-]+)==([^"]+)"', match.group(1))}
+
+
+def _python_versions(python: str, packages: list[str]) -> dict:
+    script = (
+        "import importlib.metadata as m, json\n"
+        f"names = {packages!r}\n"
+        "out = {}\n"
+        "for n in names:\n"
+        "    try: out[n] = m.version(n)\n"
+        "    except Exception: out[n] = ''\n"
+        "print(json.dumps(out))\n"
+    )
+    code, out = _run([python, "-c", script], timeout=30)
+    if code != 0:
+        return {}
+    for line in reversed(out.strip().splitlines()):
+        try:
+            data = json.loads(line)
+            if isinstance(data, dict):
+                return data
+        except Exception:      # noqa: BLE001
+            continue
+    return {}
 
 
 def _item(key: str, title: str, status: str, detail: str, hint: str = "",
@@ -259,10 +299,30 @@ def detect(settings: dict, model_path: str = "") -> dict:
     # 2 Python（服务端用，自动探测）
     from . import pyenv
     info = pyenv.resolve()
+    engine_dir = cfg.resolve_engine_dir(settings)
+    pins = _engine_pins(engine_dir)
     if info.get("path"):
-        detail = f"{Path(info['path']).name} · {info.get('version', '?')} · 来源：{info.get('source') or '自动'}"
-        if info.get("deps_ok"):
-            items.append(_item("python", "引擎依赖 · Python", "ok", detail))
+        chosen = pyenv.effective(settings) or info["path"]
+        detail = f"{Path(chosen).name} · {info.get('version', '?')} · 来源：{info.get('source') or '自动'}"
+        mismatches = []
+        if pins:
+            installed = _python_versions(chosen, sorted(pins))
+            for pkg, want in pins.items():
+                got = installed.get(pkg, "")
+                if not got:
+                    mismatches.append(f"{pkg} 缺失")
+                elif got != want:
+                    mismatches.append(f"{pkg} {got} ≠ {want}")
+        if mismatches:
+            hint = ("在引擎目录运行 uv sync，或点一键修复"
+                    if (engine_dir / "uv.lock").is_file() else "点一键修复重新安装引擎依赖")
+            items.append(_item("python", "引擎依赖 · Python", "fail",
+                               f"{detail} · 版本不一致：" + "，".join(mismatches[:4]),
+                               hint,
+                               {"kind": "fix", "target": "python", "label": "一键安装/修复"}))
+        elif info.get("deps_ok"):
+            items.append(_item("python", "引擎依赖 · Python", "ok",
+                               detail + (" · 版本与 uv.lock 一致" if pins else "")))
         else:
             items.append(_item("python", "引擎依赖 · Python", "fail",
                                f"{detail} · 缺依赖：{info.get('missing', '未知')}",

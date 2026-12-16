@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -69,11 +71,12 @@ def _worker(target: str, settings: dict) -> None:
         _set(running=False, phase="error", done=True, error=str(exc), status=str(exc))
 
 
-def _run(cmd: list[str], timeout: float) -> tuple[int, str]:
+def _run(cmd: list[str], timeout: float, cwd: str | None = None) -> tuple[int, str]:
     flags = 0x08000000 if os.name == "nt" else 0
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                              errors="replace", timeout=timeout, creationflags=flags)
+                              errors="replace", timeout=timeout, creationflags=flags,
+                              cwd=cwd)
         return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
     except Exception as exc:      # noqa: BLE001
         return 1, str(exc)
@@ -241,7 +244,106 @@ def _make_venv(base_python: str) -> str:
     return str(venv_python)
 
 
+def _find_uv(base_python: str = "") -> str:
+    uv = shutil.which("uv")
+    if uv:
+        return uv
+    if base_python:
+        for name in ("uv.exe", "uv"):
+            cand = Path(base_python).parent / name
+            if cand.is_file():
+                return str(cand)
+    return ""
+
+
+def _engine_pins(engine: Path) -> dict[str, str]:
+    """`pyproject.toml` 的 [project] dependencies 里写死的版本。"""
+    pyproject = engine / "pyproject.toml"
+    if not pyproject.is_file():
+        return {}
+    try:
+        text = pyproject.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    match = re.search(r"(?ms)^\[project\].*?^dependencies\s*=\s*\[(.*?)^\]", text)
+    if not match:
+        return {}
+    return {name.replace("-", "_"): ver
+            for name, ver in re.findall(r'"([A-Za-z0-9_.-]+)==([^"]+)"', match.group(1))}
+
+
+def _fix_python_uv(engine: Path, settings: dict) -> str:
+    """引擎带 uv.lock：优先 uv sync 到引擎自己的 .venv；不行就 pip 按 pyproject 版本装。"""
+    _progress(10, "准备引擎环境")
+    base = pyenv.resolve(force=True).get("path") or ""
+    if not base:
+        base = "" if cfg.FROZEN else sys.executable
+    venv_dir = engine / ".venv"
+    venv_python = venv_dir / "Scripts" / "python.exe"
+    uv = _find_uv(base)
+    if not uv and base and Path(base).exists():
+        _log("没有找到 uv，尝试用 pip 安装 uv…")
+        code, out = _run([base, "-m", "pip", "install", "--upgrade",
+                          "--disable-pip-version-check", "uv"], 600)
+        _log(_tail(out, 400))
+        uv = _find_uv(base)
+    synced = False
+    if uv:
+        _progress(35, "uv sync（按 uv.lock 安装依赖）")
+        _log(f"在引擎目录执行 uv sync：{engine}")
+        code, out = _run([uv, "sync"], 300, cwd=str(engine))
+        _log(_tail(out, 800))
+        synced = code == 0 and venv_python.is_file()
+        if not synced:
+            _log("uv sync 未成功，改用 pip 按 pyproject.toml 的版本安装…")
+    else:
+        _log("没有 uv，改用 pip 按 pyproject.toml 的版本安装…")
+
+    if not synced:
+        if not base or not Path(base).exists():
+            raise RuntimeError("没有可用的 Python，无法创建引擎环境")
+        if not venv_python.is_file():
+            _log(f"创建引擎环境：{venv_dir}")
+            code, out = _run([base, "-m", "venv", str(venv_dir)], 300)
+            if code != 0 or not venv_python.is_file():
+                raise RuntimeError("创建引擎环境失败：" + _tail(out, 300))
+        code, out = _run([str(venv_python), "-m", "pip", "--version"], 60)
+        if code != 0:
+            _run([str(venv_python), "-m", "ensurepip", "--upgrade"], 300)
+        pins = _engine_pins(engine)
+        if not pins:
+            raise RuntimeError("引擎目录的 pyproject.toml 里读不到依赖版本")
+        _progress(55, "pip 安装引擎锁定版本")
+        _log("安装：" + "，".join(f"{k}=={v}" for k, v in sorted(pins.items())))
+        code, out = _run([str(venv_python), "-m", "pip", "install",
+                          "--disable-pip-version-check",
+                          *[f"{k}=={v}" for k, v in sorted(pins.items())]], 1800)
+        _log(_tail(out, 800))
+        if code != 0:
+            raise RuntimeError("pip 安装引擎依赖失败，请检查网络后重试")
+    _progress(85, "校验依赖")
+    code, out = _run([str(venv_python), "-c",
+                      "import numpy, jinja2, yaml, regex, tqdm, PIL, pypdf, psutil"], 120)
+    if code != 0:
+        raise RuntimeError("引擎环境依赖仍不完整：" + _tail(out, 300))
+    return str(venv_python)
+
+
 def _fix_python(settings: dict) -> None:
+    engine = cfg.resolve_engine_dir(settings)
+    if (engine / "uv.lock").is_file() and (engine / "pyproject.toml").is_file():
+        _progress(8, "检查引擎环境")
+        _log(f"引擎使用 uv.lock，独立环境：{engine}")
+        python = _fix_python_uv(engine, settings)
+        merged = cfg.load()
+        if str(merged.get("python") or "") != python:
+            merged["python"] = python
+            cfg.save(merged)
+            _log("已把引擎的 .venv Python 写入设置")
+        pyenv.invalidate()
+        _progress(95, "依赖已齐全")
+        _log("完成：依赖版本与 uv.lock 一致")
+        return
     _progress(8, "查找 Python")
     _log("正在查找可用的 Python…")
     info = pyenv.resolve(force=True)

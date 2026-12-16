@@ -70,6 +70,26 @@ def running_port(settings: dict) -> int:
     return int(settings.get("ui_port") or 8799)
 
 
+def show_existing_window(port: int, settings: dict) -> None:
+    """已有实例在跑、但还没有窗口（例如 --autostart）：按配置把界面打开。"""
+    windows = winmod.app_windows()
+    if windows:
+        winmod.focus_window(windows[0])
+        return
+    mode = str((settings or {}).get("window_mode") or "webview").strip().lower()
+    if mode == "none":
+        return
+    url = f"http://127.0.0.1:{port}/"
+    if mode == "edge":
+        winmod.open_edge(url, settings)
+        return
+    try:
+        winmod.open_window(url, settings)
+    except Exception as exc:      # noqa: BLE001
+        log(f"窗口打开失败：{exc}，改用默认浏览器")
+        winmod.open_browser(url)
+
+
 def pick_ui_port(preferred: int) -> int:
     for port in range(preferred, preferred + 12):
         if not port_busy(port):
@@ -100,22 +120,14 @@ def main(argv=None) -> int:
     if args.open_only:
         port = args.port or running_port(settings)
         if not args.no_window:
-            windows = winmod.app_windows()
-            if windows:
-                winmod.focus_window(windows[0])
-            else:
-                winmod.open_browser(f"http://127.0.0.1:{port}/")
+            show_existing_window(port, settings)
         return 0
 
     if not first:
         port = args.port or running_port(settings)
-        log(f"已有实例在运行（端口 {port}），直接开窗口")
+        log(f"已有实例在运行（端口 {port}），打开窗口")
         if not args.no_window:
-            windows = winmod.app_windows()
-            if windows:
-                winmod.focus_window(windows[0])
-            elif str(settings.get("window_mode") or "webview") != "none":
-                winmod.open_browser(f"http://127.0.0.1:{port}/")
+            show_existing_window(port, settings)
         return 0
 
     preferred = args.port or int(settings.get("ui_port") or 8799)

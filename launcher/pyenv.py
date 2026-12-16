@@ -49,14 +49,22 @@ def _candidate_paths() -> list[tuple[str, str]]:
         seen.add(key)
         found.append((str(Path(path)), source))
 
-    override = (cfg.load().get("python") or "").strip()
+    current = cfg.load()
+    try:
+        engine_dir = cfg.resolve_engine_dir(current)
+    except Exception:      # noqa: BLE001
+        engine_dir = Path(current.get("engine_dir") or "")
+    # 引擎自带的 .venv（uv sync 生成，版本按 uv.lock）优先
+    add(str(engine_dir / ".venv" / "Scripts" / "python.exe"), "引擎目录下的 .venv")
+
+    override = (current.get("python") or "").strip()
     if override:
         add(override, "设置里的手动指定")
 
     # 启动器自带的运行时（安装包形态：<启动器>\runtime\python）
     add(str(cfg.APP_DIR / "runtime" / "python" / "Scripts" / "python.exe"), "启动器自带的 Python")
 
-    for venv in (cfg.APP_DIR / ".venv", Path(cfg.load().get("engine_dir") or "") / ".venv"):
+    for venv in (cfg.APP_DIR / ".venv", Path(current.get("engine_dir") or "") / ".venv"):
         add(str(venv / "Scripts" / "python.exe"), "应用/引擎目录下的 .venv")
 
     for name in ("python", "python3"):
@@ -165,8 +173,14 @@ def resolve(force: bool = False) -> dict:
 
 
 def effective(settings: dict | None = None) -> str:
-    """给引擎用的 python 路径：手动覆盖有效就用它，否则用自动探测结果。"""
+    """给引擎用的 python 路径：引擎自带 .venv 优先，其次手动覆盖，最后自动探测。"""
     settings = settings if settings is not None else cfg.load()
+    try:
+        engine_python = cfg.resolve_engine_dir(settings) / ".venv" / "Scripts" / "python.exe"
+        if engine_python.is_file():
+            return str(engine_python)
+    except OSError:
+        pass
     override = (settings.get("python") or "").strip()
     if override and Path(override).exists():
         return override
