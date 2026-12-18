@@ -109,14 +109,23 @@ class EngineManager:
     def build_config(self, settings: dict, model_path: str) -> Path:
         lan = bool(settings.get("lan"))
         host = "0.0.0.0" if lan else "127.0.0.1"
+        gpu = str(settings.get("gpu") or "0").strip() or "0"
         entry = {
             "model": model_path,
             "alias": Path(model_path).stem,
-            "gpu": str(settings.get("gpu") or "0"),
+            "gpu": gpu,
             "max-context": int(settings.get("max_context") or 8192),
             "max-running": int(settings.get("max_running") or 1),
             "fit-max-tokens": True,      # 长对话贴近上下文上限时自动收缩 max_tokens，而不是直接 400
         }
+        # gpu-mode 是模型条目里的选项；gpu 写了多张卡时 Basalt 要求显式给出（单卡不能带）
+        gpu_parts = [part.strip() for part in gpu.split(",") if part.strip()]
+        multi_gpu = gpu.lower() == "all" or len(gpu_parts) > 1
+        gpu_mode = str(settings.get("gpu_mode") or "").strip().lower()
+        if multi_gpu:
+            if gpu_mode not in ("peer", "split", "pool"):
+                gpu_mode = "peer"
+            entry["gpu-mode"] = gpu_mode
         kv = settings.get("kv") or "fp16"
         if kv:
             entry["kv"] = kv
@@ -135,6 +144,13 @@ class EngineManager:
             engine["ram-reserve-mib"] = int(settings["ram_reserve_mib"])
         if int(settings.get("checkpoint_pool_mib") or 0) > 0:
             engine["checkpoint-pool-mib"] = int(settings["checkpoint_pool_mib"])
+        if multi_gpu and gpu_mode == "peer":
+            try:
+                peer_reserve = max(0, int(settings.get("peer_reserve_mib") or 0))
+            except (TypeError, ValueError):
+                peer_reserve = 0
+            if peer_reserve > 0:
+                engine["peer-reserve-mib"] = peer_reserve
         if "spec" in settings and settings["spec"] not in (None, ""):
             engine["spec"] = int(settings["spec"])
         cache = settings.get("expert_cache")

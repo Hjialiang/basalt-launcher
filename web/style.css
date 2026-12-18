@@ -1,4 +1,4 @@
-﻿:root{
+:root{
   color-scheme: light;
   --bg:#ffffff; --bg-trans:rgba(255,255,255,.92);
   --side:#f9fafb; --card:#ffffff; --surface-2:#f9fafb; --surface-3:#f1f3f5;
@@ -147,6 +147,29 @@ code,pre,.mono{font-family:"Cascadia Mono",Consolas,"SFMono-Regular",Menlo,monos
 .bar i.ram{background:var(--ok)}
 .bar i.net{background:var(--accent-dark)}
 .gpu-line{margin-top:14px;font-size:12px;color:var(--muted)}
+.gpu-list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.ov-gpu-item{border-top:1px solid var(--line-soft);padding-top:9px}
+.ov-gpu-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0}
+.ov-gpu-title{font-size:12px;color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ov-gpu-role{display:inline-block;margin-right:5px;padding:1px 6px;border:1px solid var(--line);border-radius:999px;font-size:10px;color:var(--muted)}
+.ov-gpu-item.main .ov-gpu-role{border-color:var(--accent);color:var(--accent)}
+.ov-gpu-mem{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-gpu-bar{height:5px;margin-top:6px}
+.ov-gpu-item.second .ov-gpu-bar i{background:var(--seg-2)}
+.ov-gpu-stats{margin-top:4px;font-size:11px;color:var(--muted)}
+.hw-gpu-list{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.hw-gpu-item{padding-top:8px;border-top:1px solid var(--line-soft)}
+.hw-gpu-item:first-child{border-top:0;padding-top:0}
+.hw-gpu-item-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.hw-gpu-name{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;color:var(--text-2);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hw-gpu-dot{display:inline-block;flex:0 0 7px;width:7px;height:7px;border-radius:50%}
+.hw-gpu-val{font-size:18px;font-weight:650;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hw-gpu-val i{font-style:normal;font-size:10px;font-weight:400;color:var(--muted)}
+.hw-gpu-item .bar{height:5px;margin-top:6px}
+.hw-gpu-sub{margin-top:4px;font-size:11px;line-height:1.5;color:var(--muted)}
+.hw-gpu-item.main .ov-gpu-role{border-color:var(--accent);color:var(--accent)}
+.hw-gpu-item.second .ov-gpu-role{border-color:var(--warn);color:var(--warn)}
 .addr{
   font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;background:var(--code-bg);
   border:1px solid var(--line-soft);border-radius:9px;padding:8px 10px;color:var(--text-2);
@@ -195,6 +218,13 @@ input::placeholder{color:var(--muted-2)}
 .check{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer}
 .check input{width:auto}
 .check.sub{margin-left:22px;font-size:12px;color:var(--muted)}
+.gpu-pick{display:flex;flex-wrap:wrap;gap:8px}
+.gpu-pick label{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--line);
+  border-radius:9px;background:var(--surface-2);font-size:12px;color:var(--text-2);cursor:pointer}
+.gpu-pick label:has(input:checked){border-color:var(--accent);color:var(--text)}
+.gpu-pick input{width:auto;margin:0}
+.gpu-pick input:disabled{cursor:not-allowed}
+.gpu-pick label:has(input:disabled){opacity:.55;cursor:not-allowed}
 .form-actions{display:flex;gap:8px;margin-top:14px}
 .dirs{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
 .dir-item{display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line-soft);
@@ -335,6 +365,12 @@ input::placeholder{color:var(--muted-2)}
 .tier-parts em.seg-ramexp{background:var(--seg-ram)}
 .tier-parts em.seg-reserve{background:var(--seg-5)}
 .tier-parts .tier-note{flex-basis:100%;color:var(--warn);font-size:11px;margin-top:2px}
+.tier-cards{display:flex;flex-direction:column;gap:4px;margin-top:9px;padding-top:8px;
+  border-top:1px dashed var(--line-soft);font-size:11px;color:var(--muted)}
+.tier-cards[hidden]{display:none}
+.gpu-card-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
+.gpu-card-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-2)}
+.gpu-card-row b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .plan-verdict{margin-top:4px;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.7;
   border:1px solid var(--line-soft);background:var(--code-bg)}
 .plan-verdict[hidden]{display:none}

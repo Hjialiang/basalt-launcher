@@ -159,7 +159,7 @@
             <div class="bar"><i id="ov-vram-bar"></i></div>
             <div class="card-head mt"><span>内存</span><span class="hint" id="ov-ram-text">—</span></div>
             <div class="bar"><i class="ram" id="ov-ram-bar"></i></div>
-            <div class="gpu-line" id="ov-gpu">—</div>
+            <div class="gpu-list" id="ov-gpus"></div>
           </div>
           <div class="card">
             <div class="card-head"><span>热门 .basalt 模型 · <span id="hot-source">HuggingFace</span></span>
@@ -303,11 +303,12 @@
           <div class="plan-tiers">
             <div class="tier" id="tier-gpu">
               <div class="tier-head">
-                <span class="tier-name">显卡 · <b id="plan-gpu-name">GPU</b></span>
+                <span class="tier-name"><span id="plan-gpu-label">显卡</span> · <b id="plan-gpu-name">GPU</b></span>
                 <span class="tier-num" id="tier-gpu-num">—</span>
               </div>
               <div class="tier-bar" id="tier-gpu-bar"></div>
               <div class="tier-parts" id="tier-gpu-parts"></div>
+              <div class="tier-cards" id="tier-gpu-cards" hidden></div>
             </div>
             <div class="tier" id="tier-ram">
               <div class="tier-head">
@@ -383,6 +384,30 @@
               <div class="field-row">
                 <label class="field"><span>显存预留（MiB）</span><input type="number" id="run-vram" min="256"></label>
                 <label class="field"><span>内存预留（MiB）</span><input type="number" id="run-ram" min="0"></label>
+              </div>
+              <div class="field-row">
+                <div class="field" style="flex:1 1 100%">
+                  <span>显卡（可多选，勾选顺序不影响主卡：编号小的是主卡）</span>
+                  <div class="gpu-pick" id="run-gpus"></div>
+                  <span class="field-note" id="run-gpu-note">勾选两张卡即可启用双卡；第二张卡需与主卡同为 Blackwell（RTX 50 系）</span>
+                </div>
+              </div>
+              <div class="field-row">
+                <label class="field"><span>多卡模式</span>
+                  <select id="run-gpu-mode">
+                    <option value="">单卡（不使用多卡模式）</option>
+                    <option value="peer">peer（第二张卡分担专家）</option>
+                    <option value="split">split（按层拆分到两张卡）</option>
+                  </select>
+                </label>
+                <label class="field"><span>第二卡显存预留（MiB）</span>
+                  <input type="number" id="run-peer-reserve" min="0" step="128" placeholder="0 = 引擎默认 600">
+                  <span class="field-note">仅 peer 模式生效；卡也跑显示/其它程序时调大</span>
+                </label>
+                <label class="field"><span>常驻内存专家上限（GiB）</span>
+                  <input type="number" id="run-resident" min="0" step="1" placeholder="0 = 自动">
+                  <span class="field-note">0 = 自动；内存紧张时设 4 左右，限制锁页内存的专家缓存</span>
+                </label>
               </div>
               <label class="field">
                 <span>附加参数（高级）</span>
@@ -524,16 +549,12 @@
           </div>
           <div class="card meter">
             <div class="card-head"><span>GPU 负载</span><span class="hint" id="hw-gpu-meta">—</span></div>
-            <div class="meter-value"><b id="hw-gpu">—</b><i>%</i></div>
-            <div class="bar"><i id="hw-gpu-bar"></i></div>
-            <div class="meter-foot" id="hw-gpu-foot">—</div>
+            <div class="hw-gpu-list" id="hw-gpu-load-list"></div>
             <canvas class="spark chart" id="gpu-load-chart" height="56"></canvas>
           </div>
           <div class="card meter">
             <div class="card-head"><span>GPU 显存</span><span class="hint" id="hw-vram-meta">—</span></div>
-            <div class="meter-value"><b id="hw-vram">—</b><i>GiB</i></div>
-            <div class="bar ram"><i class="ram" id="hw-vram-bar"></i></div>
-            <div class="meter-foot" id="hw-vram-foot">—</div>
+            <div class="hw-gpu-list" id="hw-gpu-vram-list"></div>
             <canvas class="spark chart" id="gpu-vram-chart" height="56"></canvas>
           </div>
         </div>
