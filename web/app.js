@@ -18,6 +18,7 @@
     logLines: [],
     logCursor: 0,
     page: "overview",
+    gpuPickerSig: "",
     lastPing: 0,
     chat: { messages: [], decode: [], last: null, busy: false },
   };
@@ -336,7 +337,11 @@
     const live = e.live || {};
     const last = live.last || {};
     const m = store.machine || {};
-    const gpu = (m.gpus || [])[0] || {};
+    const hwGpus = ((store.hw || {}).gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    const machineGpus = (m.gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    const gpus = hwGpus.length ? hwGpus : machineGpus;
     const phase = e.phase || "idle";
     const settings = store.settings || {};
     const port = e.port || settings.port || 8080;
@@ -400,17 +405,42 @@
     $("#ov-acc-unit").style.visibility = acc === null ? "hidden" : "visible";
     $("#ov-acc-foot").textContent = last.drafts ? `草稿 ${last.drafts_ok}/${last.drafts}` : "—";
 
-    const vTotal = gpu.vram_total_mib || 0;
-    const vUsed = (live.gpu && live.gpu.used_mib) || gpu.vram_used_mib || 0;
-    $("#ov-vram-text").textContent = vTotal ? `${Math.round(vUsed)} / ${vTotal} MiB` : "—";
+    const vTotal = gpus.reduce((sum, g) => sum + (Number(g.vram_total_mib) || 0), 0);
+    const vUsed = gpus.reduce((sum, g) => sum + (Number(g.vram_used_mib) || 0), 0);
+    $("#ov-vram-text").textContent = vTotal
+      ? `${Math.round(vUsed).toLocaleString()} / ${Math.round(vTotal).toLocaleString()} MiB`
+        + (gpus.length > 1 ? t("· {n} 卡合计", { n: gpus.length }) : "")
+      : "—";
     $("#ov-vram-bar").style.width = vTotal ? Math.min(100, (vUsed / vTotal) * 100) + "%" : "0%";
     const ramTotal = (live.ram && live.ram.total_gib) || (m.ram_total ? m.ram_total / 1024 ** 3 : 0);
     const ramUsed = (live.ram && live.ram.used_gib) || (m.ram_total ? (m.ram_total - m.ram_available) / 1024 ** 3 : 0);
     $("#ov-ram-text").textContent = ramTotal ? `${fmtNum(ramUsed, 1)} / ${fmtNum(ramTotal, 1)} GiB` : "—";
     $("#ov-ram-bar").style.width = ramTotal ? Math.min(100, (ramUsed / ramTotal) * 100) + "%" : "0%";
-    $("#ov-gpu").textContent = gpu.name
-      ? `${gpu.name} · ${gpu.temp_c}°C · 占用 ${gpu.util}%${live.gpu && live.gpu.power_w ? " · " + fmtNum(live.gpu.power_w, 0) + " W" : ""}`
-      : "没有检测到 NVIDIA 显卡";
+    const gpuBox = $("#ov-gpus");
+    if (gpuBox) {
+      if (!gpus.length) {
+        gpuBox.innerHTML = '<div class="gpu-line">没有检测到 NVIDIA 显卡</div>';
+      } else {
+        gpuBox.innerHTML = gpus.map((g, i) => {
+          const total = Number(g.vram_total_mib) || 0;
+          const used = Number(g.vram_used_mib) || 0;
+          const pct = total ? Math.min(100, (used / total) * 100) : 0;
+          const multi = gpus.length > 1;
+          const role = multi ? (i === 0 ? "主卡" : (i === 1 ? "副卡" : t("卡 {n}", { n: i + 1 }))) : "";
+          const cls = multi ? (i === 0 ? "ov-gpu-item main" : "ov-gpu-item second") : "ov-gpu-item";
+          const power = (g.power_w !== undefined && g.power_w !== null)
+            ? ` · ${fmtNum(g.power_w, 0)} W`
+            : (i === 0 && live.gpu && live.gpu.power_w ? ` · ${fmtNum(live.gpu.power_w, 0)} W` : "");
+          return `<div class="${cls}">`
+            + `<div class="ov-gpu-top"><span class="ov-gpu-title">`
+            + (role ? `<span class="ov-gpu-role">${escapeHtml(role)}</span>` : "")
+            + `GPU ${escapeHtml(String(g.index ?? i))} · ${escapeHtml(g.name || "NVIDIA GPU")}</span>`
+            + `<span class="ov-gpu-mem">${Math.round(used).toLocaleString()} / ${Math.round(total).toLocaleString()} MiB</span></div>`
+            + `<div class="bar ov-gpu-bar"><i style="width:${pct}%"></i></div>`
+            + `<div class="ov-gpu-stats">${fmtNum(g.temp_c, 0)}°C · 占用 ${fmtNum(g.util, 0)}%${power}</div></div>`;
+        }).join("");
+      }
+    }
 
     drawSpark(e.samples || []);
     renderLogPreview();
@@ -647,12 +677,82 @@
   const RUN_FIELDS = [
     "#run-model", "#run-port", "#run-ctx", "#run-kv", "#run-running", "#run-vision",
     "#run-ple", "#run-spec", "#run-cache", "#run-vram", "#run-ram", "#run-extra", "#run-lan",
-    "#run-kvres",
+    "#run-kvres", "#run-gpu-mode", "#run-peer-reserve", "#run-resident",
   ];
   const BUSY_PHASES = ["starting", "ready", "loaded", "stopping", "external"];
 
   function engineBusy() {
     return BUSY_PHASES.includes((store.engine || {}).phase || "idle");
+  }
+
+  function gpuListFromSpec(spec) {
+    return String(spec || "").split(",").map((s) => s.trim())
+      .filter((s, i, arr) => /^\d+$/.test(s) && arr.indexOf(s) === i)
+      .sort((a, b) => Number(a) - Number(b));
+  }
+
+  function selectedGpuIds() {
+    const inputs = $$("#run-gpus input[type=checkbox]");
+    if (!inputs.length) return gpuListFromSpec((store.settings || {}).gpu || "0");
+    return inputs.filter((x) => x.checked).map((x) => x.value)
+      .sort((a, b) => Number(a) - Number(b));
+  }
+
+  /** 按检测到的显卡重建勾选项；force=true 时按已保存的 gpu 设置重新勾选 */
+  function renderGpuPicker(force) {
+    const box = $("#run-gpus");
+    if (!box) return;
+    const gpus = ((store.hw || {}).gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    const sig = gpus.map((g) => `${g.index}|${g.name}|${g.vram_total_mib}`).join(";");
+    if (!force && sig === store.gpuPickerSig && box.querySelector("input")) {
+      syncGpuMode();
+      return;
+    }
+    store.gpuPickerSig = sig;
+    if (!gpus.length) {
+      box.innerHTML = '<span class="field-note">未检测到 NVIDIA 显卡（等待硬件检测…）</span>';
+      return;
+    }
+    const chosen = new Set(gpuListFromSpec((store.settings || {}).gpu || "0"));
+    box.innerHTML = "";
+    gpus.forEach((g) => {
+      const idx = String(g.index ?? 0);
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = idx;
+      input.checked = chosen.has(idx);
+      const name = document.createElement("span");
+      const vram = Math.round((Number(g.vram_total_mib) || 0) / 1024);
+      name.textContent = `GPU ${idx} · ${g.name || "未知显卡"} · ${vram} GB`;
+      label.append(input, name);
+      box.append(label);
+    });
+    syncGpuMode();
+  }
+
+  function setGpuPicker(spec) {
+    const chosen = new Set(gpuListFromSpec(spec || "0"));
+    $$("#run-gpus input[type=checkbox]").forEach((el) => { el.checked = chosen.has(el.value); });
+    syncGpuMode();
+  }
+
+  /** 多卡模式只在勾选 2 张及以上时可用；单卡时清空 gpu_mode，避免引擎报错 */
+  function syncGpuMode() {
+    const locked = engineBusy();
+    const multi = selectedGpuIds().length > 1;
+    const sel = $("#run-gpu-mode");
+    if (sel) {
+      if (!multi) sel.value = "";
+      else if (!sel.value) sel.value = "peer";
+      sel.disabled = locked || !multi;
+    }
+    const peer = $("#run-peer-reserve");
+    if (peer) peer.disabled = locked || !multi || !sel || sel.value !== "peer";
+    const resident = $("#run-resident");
+    if (resident) resident.disabled = locked;
+    $$("#run-gpus input[type=checkbox]").forEach((el) => { el.disabled = locked; });
   }
 
   function updateRunLock() {
@@ -671,6 +771,7 @@
     }
     const hint = $("#run-lock-note");
     if (hint) hint.hidden = !locked;
+    syncGpuMode();
   }
 
   function fillRunModelOptions() {
@@ -708,6 +809,10 @@
     $("#run-ram").value = s.ram_reserve_mib ?? 2048;
     $("#run-cache").value = s.expert_cache || "auto";
     $("#run-extra").value = s.extra_args || "";
+    $("#run-gpu-mode").value = s.gpu_mode || "";
+    $("#run-peer-reserve").value = s.peer_reserve_mib ?? 0;
+    $("#run-resident").value = s.resident_budget_gib ?? 0;
+    renderGpuPicker(true);
     $("#run-lan").checked = !!s.lan;
     renderRunAddresses();
     renderConsole();
@@ -716,6 +821,8 @@
   }
 
   function collectRunSettings() {
+    const gpuIds = selectedGpuIds();
+    const multiGpu = gpuIds.length > 1;
     return {
       port: Number($("#run-port").value) || 8080,
       max_context: Number($("#run-ctx").value) || 131072,
@@ -730,6 +837,10 @@
       spec: Number($("#run-spec").value) || 0,
       extra_args: $("#run-extra").value || "",
       lan: $("#run-lan").checked,
+      gpu: gpuIds.join(",") || "0",
+      gpu_mode: multiGpu ? ($("#run-gpu-mode").value || "peer") : "",
+      peer_reserve_mib: Number($("#run-peer-reserve").value) || 0,
+      resident_budget_gib: Number($("#run-resident").value) || 0,
     };
   }
 
@@ -1003,6 +1114,8 @@
   let planTimer = null;
 
   function runPlanKnobs() {
+    const gpuIds = selectedGpuIds();
+    const multiGpu = gpuIds.length > 1;
     return {
       ctx: Number($("#run-ctx").value) || 131072,
       kv: $("#run-kv").value || "int8",
@@ -1011,6 +1124,10 @@
       vram_reserve_mib: Number($("#run-vram").value) || 700,
       ram_reserve_mib: Number($("#run-ram").value) || 2048,
       expert_cache: ($("#run-cache").value || "").trim() || "auto",
+      gpu: gpuIds.join(",") || "0",
+      gpu_mode: multiGpu ? ($("#run-gpu-mode").value || "peer") : "",
+      peer_reserve_mib: Number($("#run-peer-reserve").value) || 0,
+      resident_budget_gib: Number($("#run-resident").value) || 0,
     };
   }
 
@@ -1062,8 +1179,19 @@
       `${m.name} · ${m.size_gib} GiB（常驻权重 ${m.fixed_gib} GiB · 专家 ${m.experts_gib} GiB = `
       + `${m.expert_count} 个 × ${m.per_expert_mib} MiB · 文件侧 n-gram 表 ${m.ple_gib} GiB）`;
 
+    const cards = p.cards || [];
     const gpuName = ((store.hw || {}).gpus || [])[0];
-    $("#plan-gpu-name").textContent = gpuName ? gpuName.name : "GPU";
+    const gpuCount = Number((p.hw || {}).gpu_count) || 1;
+    const gpuLabel = $("#plan-gpu-label");
+    if (gpuLabel) {
+      gpuLabel.textContent = gpuCount > 1
+        ? `显卡 × ${gpuCount}（${(p.hw || {}).gpu_mode || "peer"}）`
+        : "显卡";
+    }
+    const cardNames = [...new Set(cards.map((c) => c.name).filter(Boolean))];
+    $("#plan-gpu-name").textContent = cards.length > 1
+      ? (cardNames.length === 1 ? `${cardNames[0]} × ${cards.length}` : cardNames.join(" + "))
+      : ((cards[0] && cards[0].name) || (gpuName && gpuName.name) || "GPU");
 
     p.tiers.forEach((tier) => {
       const total = tier.total_gib || tier.used_gib || 1;
@@ -1090,6 +1218,24 @@
         + (tier.note ? `<span class="tier-note">${escapeHtml(tier.note)}</span>` : "");
     });
 
+    const cardBox = $("#tier-gpu-cards");
+    if (cardBox) {
+      if (cards.length > 1) {
+        cardBox.hidden = false;
+        cardBox.innerHTML = cards.map((c) => {
+          const used = (c.used_gib === null || c.used_gib === undefined)
+            ? `${Number(c.total_gib || 0).toFixed(1)} GiB`
+            : `${Number(c.used_gib).toFixed(1)} / ${Number(c.total_gib).toFixed(1)} GiB`;
+          const role = c.role_label || (c.role === "main" ? "主卡" : c.role) || "";
+          return `<div class="gpu-card-row"><span class="gpu-card-name">GPU ${escapeHtml(String(c.index))}`
+            + ` · ${escapeHtml(role)} · ${escapeHtml(c.name || "GPU")}</span><b>${escapeHtml(used)}</b></div>`;
+        }).join("");
+      } else {
+        cardBox.hidden = true;
+        cardBox.innerHTML = "";
+      }
+    }
+
     const v = p.verdict;
     const box = $("#plan-verdict");
     box.hidden = false;
@@ -1103,7 +1249,7 @@
   let monitorTimer = null;
   const ensHistory = [];
   /* 六个硬件指标的折线图历史（后台每 3 秒采一次，切到监测页就有曲线） */
-  const hwHistory = { cpu: [], mem: [], diskio: [], net: [], gpu: [], vram: [] };
+  const hwHistory = { cpu: [], mem: [], diskio: [], net: [], gpu: [], vram: [], gpuById: {} };
   let hwSampleAt = 0;
   const HW_SAMPLES = 120;
 
@@ -1111,6 +1257,18 @@
     const arr = hwHistory[key];
     arr.push(Number.isFinite(value) ? value : 0);
     while (arr.length > HW_SAMPLES) arr.shift();
+  }
+
+  const HW_GPU_COLORS = ["--accent", "--warn", "--ok", "--seg-ram"];
+
+  function gpuChartColor(i) {
+    return cssVar(HW_GPU_COLORS[i % HW_GPU_COLORS.length], "#4176e6");
+  }
+
+  function gpuHistory(id) {
+    const key = String(id);
+    if (!hwHistory.gpuById[key]) hwHistory.gpuById[key] = { load: [], vram: [] };
+    return hwHistory.gpuById[key];
   }
 
   function sampleHw(hw) {
@@ -1124,9 +1282,21 @@
     pushSample("diskio", (Number(disk.read_mbps) || 0) + (Number(disk.write_mbps) || 0));
     const net = hw.net || {};
     pushSample("net", (Number(net.down_mbps) || 0) + (Number(net.up_mbps) || 0));
-    const gpu = ((hw.gpus || [])[0]) || {};
-    pushSample("gpu", Math.max(0, Math.min(100, Number(gpu.util) || 0)));
-    pushSample("vram", (Number(gpu.vram_used_mib) || 0) / 1024);
+    const gpus = (hw.gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    const seen = new Set();
+    gpus.forEach((g, i) => {
+      const key = String(g.index ?? i);
+      seen.add(key);
+      const h = gpuHistory(key);
+      h.load.push(Math.max(0, Math.min(100, Number(g.util) || 0)));
+      h.vram.push((Number(g.vram_used_mib) || 0) / 1024);
+      while (h.load.length > HW_SAMPLES) h.load.shift();
+      while (h.vram.length > HW_SAMPLES) h.vram.shift();
+    });
+    Object.keys(hwHistory.gpuById).forEach((k) => {
+      if (!seen.has(k)) delete hwHistory.gpuById[k];
+    });
   }
 
   async function refreshHw() {
@@ -1135,6 +1305,7 @@
     store.hw = hw;
     sampleHw(hw);
     if (store.page === "monitor") renderMonitor();
+    if (store.page === "run") renderGpuPicker(false);
   }
 
   function startMonitorLoop() {
@@ -1188,7 +1359,8 @@
     const mem = hw.memory || {};
     const disk = hw.disk || {};
     const net = hw.net || {};
-    const gpu = (hw.gpus || [])[0] || {};
+    const gpus = (hw.gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
 
     if (cpu.usage !== undefined) {
       $("#hw-cpu").textContent = fmtNum(cpu.usage, 0);
@@ -1239,31 +1411,59 @@
       });
     }
 
-    if (gpu.name) {
-      const totalGiB = (Number(gpu.vram_total_mib) || 0) / 1024;
-      const usedGiB = (Number(gpu.vram_used_mib) || 0) / 1024;
-      const vramPct = totalGiB ? Math.min(100, (usedGiB / totalGiB) * 100) : 0;
-
-      $("#hw-gpu").textContent = fmtNum(gpu.util, 0);
-      $("#hw-gpu-bar").style.width = Math.min(100, gpu.util || 0) + "%";
-      $("#hw-gpu-meta").textContent = gpu.name;
-      $("#hw-gpu-foot").textContent = t("{temp}°C · {pw}/{pl} W", {
-        temp: fmtNum(gpu.temp_c, 0), pw: fmtNum(gpu.power_w, 0), pl: fmtNum(gpu.power_limit_w, 0),
-      }) + (gpu.clock_mhz ? ` · ${gpu.clock_mhz} MHz` : "")
-        + (gpu.util !== undefined ? ` · ${t("图形占用 {u}%", { u: fmtNum(gpu.util, 0) })}` : "");
-
-      $("#hw-vram").textContent = usedGiB.toFixed(1);
-      $("#hw-vram-bar").style.width = vramPct + "%";
-      $("#hw-vram-meta").textContent = t("总共 {x} GiB", { x: totalGiB.toFixed(1) });
-      $("#hw-vram-foot").textContent = t("已用 {u} / {t} GiB · 空闲 {f} GiB · 占用 {p}%", {
-        u: usedGiB.toFixed(1), t: totalGiB.toFixed(1),
-        f: Math.max(totalGiB - usedGiB, 0).toFixed(1), p: vramPct.toFixed(0),
-      });
+    const loadBox = $("#hw-gpu-load-list");
+    const vramBox = $("#hw-gpu-vram-list");
+    if (gpus.length) {
+      const allTotalGiB = gpus.reduce((sum, g) => sum + (Number(g.vram_total_mib) || 0) / 1024, 0);
+      $("#hw-gpu-meta").textContent = gpus.length > 1
+        ? t("{n} 张卡", { n: gpus.length })
+        : (gpus[0].name || "GPU");
+      $("#hw-vram-meta").textContent = gpus.length > 1
+        ? t("合计 {x} GiB", { x: allTotalGiB.toFixed(1) })
+        : t("总共 {x} GiB", { x: allTotalGiB.toFixed(1) });
+      if (loadBox) {
+        loadBox.innerHTML = gpus.map((g, i) => {
+          const idx = g.index ?? i;
+          const role = gpus.length > 1 ? (i === 0 ? "主卡" : (i === 1 ? "副卡" : t("卡 {n}", { n: i + 1 }))) : "";
+          const cls = i === 0 ? "main" : (i === 1 ? "second" : "");
+          const util = Math.max(0, Math.min(100, Number(g.util) || 0));
+          const foot = t("{temp}°C · {pw}/{pl} W", {
+            temp: fmtNum(g.temp_c, 0), pw: fmtNum(g.power_w, 0), pl: fmtNum(g.power_limit_w, 0),
+          }) + (g.clock_mhz ? ` · ${g.clock_mhz} MHz` : "");
+          return `<div class="hw-gpu-item ${cls}"><div class="hw-gpu-item-head">`
+            + `<span class="hw-gpu-name"><i class="hw-gpu-dot" style="background:${gpuChartColor(i)}"></i>`
+            + (role ? `<span class="ov-gpu-role">${escapeHtml(role)}</span>` : "")
+            + `GPU ${escapeHtml(String(idx))} · ${escapeHtml(g.name || "NVIDIA GPU")}</span>`
+            + `<b class="hw-gpu-val">${fmtNum(util, 0)}<i>%</i></b></div>`
+            + `<div class="bar"><i style="width:${util}%;background:${gpuChartColor(i)}"></i></div>`
+            + `<div class="hw-gpu-sub">${escapeHtml(foot)}</div></div>`;
+        }).join("");
+      }
+      if (vramBox) {
+        vramBox.innerHTML = gpus.map((g, i) => {
+          const idx = g.index ?? i;
+          const role = gpus.length > 1 ? (i === 0 ? "主卡" : (i === 1 ? "副卡" : t("卡 {n}", { n: i + 1 }))) : "";
+          const cls = i === 0 ? "main" : (i === 1 ? "second" : "");
+          const totalGiB = (Number(g.vram_total_mib) || 0) / 1024;
+          const usedGiB = (Number(g.vram_used_mib) || 0) / 1024;
+          const pct = totalGiB ? Math.min(100, (usedGiB / totalGiB) * 100) : 0;
+          const foot = t("空闲 {f} GiB · 占用 {p}%", {
+            f: Math.max(totalGiB - usedGiB, 0).toFixed(1), p: pct.toFixed(0),
+          });
+          return `<div class="hw-gpu-item ${cls}"><div class="hw-gpu-item-head">`
+            + `<span class="hw-gpu-name"><i class="hw-gpu-dot" style="background:${gpuChartColor(i)}"></i>`
+            + (role ? `<span class="ov-gpu-role">${escapeHtml(role)}</span>` : "")
+            + `GPU ${escapeHtml(String(idx))} · ${escapeHtml(g.name || "NVIDIA GPU")}</span>`
+            + `<b class="hw-gpu-val">${usedGiB.toFixed(1)}<i> / ${totalGiB.toFixed(1)} GiB</i></b></div>`
+            + `<div class="bar"><i style="width:${pct}%;background:${gpuChartColor(i)}"></i></div>`
+            + `<div class="hw-gpu-sub">${escapeHtml(foot)}</div></div>`;
+        }).join("");
+      }
     } else {
       $("#hw-gpu-meta").textContent = "未检测到 NVIDIA 显卡";
-      $("#hw-gpu-foot").textContent = "—";
       $("#hw-vram-meta").textContent = "未检测到 NVIDIA 显卡";
-      $("#hw-vram-foot").textContent = "—";
+      if (loadBox) loadBox.innerHTML = '<div class="meter-foot">—</div>';
+      if (vramBox) vramBox.innerHTML = '<div class="meter-foot">—</div>';
     }
     drawHwCharts(hw);
 
@@ -1527,9 +1727,86 @@
     ctx.fillText(label, 4, 10);
   }
 
+  /** 多张 GPU 的叠加曲线：同一时间轴，每张卡一种颜色。 */
+  function drawMultiLineChart(cv, seriesList, opts) {
+    if (!cv || !cv.getContext) return;
+    const list = (seriesList || []).filter((s) => s && Array.isArray(s.values));
+    if (list.length === 1) {
+      drawLineChart(cv, list[0].values, Object.assign({}, opts || {}, { color: list[0].color }));
+      return;
+    }
+    const o = opts || {};
+    const dpr = window.devicePixelRatio || 1;
+    const w = cv.clientWidth || 600;
+    const h = cv.clientHeight || 64;
+    cv.width = w * dpr;
+    cv.height = h * dpr;
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const all = list.flatMap((s) => s.values);
+    const max = o.max || Math.max(...all, 1) * 1.15;
+
+    ctx.strokeStyle = cssVar("--line", "#e7dfd3");
+    ctx.lineWidth = 1;
+    for (let i = 1; i <= 3; i++) {
+      const y = Math.round((h - 2) * (i / 4)) + 1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    if (!all.length) {
+      ctx.fillStyle = cssVar("--muted-2", "#b3a89c");
+      ctx.font = "11px system-ui";
+      ctx.fillText(window.I18N ? window.I18N.t("等待采样…") : "等待采样…", 4, h / 2 + 4);
+      return;
+    }
+
+    const n = Math.max(...list.map((s) => s.values.length), 1);
+    const step = w / Math.max(n - 1, 1);
+    list.forEach((s) => {
+      if (!s.values.length) return;
+      ctx.beginPath();
+      s.values.forEach((v, i) => {
+        const x = i * step;
+        const y = h - 2 - Math.min(v / max, 1) * (h - 10);
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      });
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+      const last = s.values[s.values.length - 1];
+      const lx = (s.values.length - 1) * step;
+      const ly = h - 2 - Math.min(last / max, 1) * (h - 10);
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.6, 0, Math.PI * 2);
+      ctx.fillStyle = s.color;
+      ctx.fill();
+    });
+
+    ctx.font = "10px system-ui";
+    const label = o.maxLabel || (o.unit === "%" ? "100%" : `${Number(max).toFixed(1)}${o.unit || ""}`);
+    ctx.textAlign = "left";
+    ctx.fillStyle = cssVar("--muted-2", "#b3a89c");
+    ctx.fillText(label, 4, 10);
+    let lx = w - 4;
+    ctx.textAlign = "right";
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const name = list[i].name || "";
+      if (!name) continue;
+      ctx.fillStyle = list[i].color;
+      ctx.fillText(name, lx, 10);
+      lx -= ctx.measureText(name).width + 10;
+    }
+    ctx.textAlign = "left";
+  }
+
   function drawHwCharts(hw) {
-    const gpu = ((hw || {}).gpus || [])[0] || {};
-    const totalGiB = (Number(gpu.vram_total_mib) || 0) / 1024;
+    const gpus = ((hw || {}).gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
+    const totalGiB = Math.max(...gpus.map((g) => (Number(g.vram_total_mib) || 0) / 1024), 0);
     const netPeak = Math.max(Math.max(...hwHistory.net, 0.05) * 1.15, 0.1);
     const accent = cssVar("--accent", "#4176e6");
     const okColor = cssVar("--ok", "#22c55e");
@@ -1550,14 +1827,24 @@
       max: netPeak, unit: " MB/s", color: accent,
       maxLabel: `${netPeak.toFixed(1)} MB/s`,
     });
-    drawLineChart($("#gpu-load-chart"), hwHistory.gpu, {
-      max: 100, unit: "%", color: accent, maxLabel: "100%",
+    const loadSeries = gpus.map((g, i) => ({
+      name: `GPU ${g.index ?? i}`, color: gpuChartColor(i),
+      values: gpuHistory(g.index ?? i).load,
+    }));
+    const vramSeries = gpus.map((g, i) => ({
+      name: `GPU ${g.index ?? i}`, color: gpuChartColor(i),
+      values: gpuHistory(g.index ?? i).vram,
+    }));
+    drawMultiLineChart($("#gpu-load-chart"), loadSeries, {
+      max: 100, unit: "%", maxLabel: "100%",
     });
     if (totalGiB > 0) {
-      drawLineChart($("#gpu-vram-chart"), hwHistory.vram, {
-        max: totalGiB, unit: " GiB", color: okColor,
+      drawMultiLineChart($("#gpu-vram-chart"), vramSeries, {
+        max: totalGiB, unit: " GiB",
         maxLabel: `${totalGiB.toFixed(1)} GiB`,
       });
+    } else {
+      drawMultiLineChart($("#gpu-vram-chart"), [], { max: 1, unit: " GiB", maxLabel: "—" });
     }
   }
 
@@ -1565,12 +1852,22 @@
     const hw = store.hw || {};
     const cpu = hw.cpu || {};
     const mem = hw.memory || {};
-    const gpu = (hw.gpus || [])[0] || {};
+    const gpus = (hw.gpus || []).slice()
+      .sort((a, b) => Number(a.index ?? 0) - Number(b.index ?? 0));
     const mods = (mem.modules || []).map((m) => `${m.size_gib} GiB${m.speed ? ` / ${m.speed} MT/s` : ""}`).join("，");
+    const gpuRows = gpus.length
+      ? gpus.map((g, i) => {
+        const role = gpus.length > 1 ? (i === 0 ? "主卡" : (i === 1 ? "副卡" : t("卡 {n}", { n: i + 1 }))) : "";
+        return [
+          gpus.length > 1 ? t("显卡 {n}", { n: g.index ?? i }) : "显卡",
+          `${role ? role + " · " : ""}${g.name || "NVIDIA GPU"} · ${g.vram_total_mib} MiB`,
+        ];
+      })
+      : [["显卡", "未检测到"]];
     const rows = [
       ["CPU", `${cpu.name || "—"} · ${cpu.cores || "?"} 核 ${cpu.threads || "?"} 线程`],
       ["内存", `${fmtBytes(mem.total)}${mods ? ` · ${mods}` : ""}`],
-      ["显卡", gpu.name ? `${gpu.name} · ${gpu.vram_total_mib} MiB` : "未检测到"],
+      ...gpuRows,
       ["磁盘", `${(hw.disk || {}).drive || "C:"} · ${fmtBytes((hw.disk || {}).total)}`],
     ];
     $("#dt-machine").innerHTML = rows
@@ -2370,11 +2667,21 @@
     // 分层规划
     // 启动参数：改动即自动保存，并顺带刷新占用预估
     ["#run-port", "#run-ctx", "#run-kv", "#run-running", "#run-vision", "#run-ple",
-     "#run-spec", "#run-vram", "#run-ram", "#run-cache", "#run-extra"]
+     "#run-spec", "#run-vram", "#run-ram", "#run-cache", "#run-extra",
+     "#run-peer-reserve", "#run-resident"]
       .forEach((sel) => {
         on(sel, "input", schedulePlan);
         on(sel, "change", schedulePlan);
       });
+    on("#run-gpu-mode", "change", () => { syncGpuMode(); schedulePlan(); });
+    on("#run-gpus", "change", (ev) => {
+      if (ev.target && ev.target.matches('input[type="checkbox"]') && !selectedGpuIds().length) {
+        ev.target.checked = true;
+        toast("至少保留一张显卡", true);
+      }
+      syncGpuMode();
+      schedulePlan();
+    });
     on("#plan-refresh", "click", loadRunPlan);
     on("#run-lan", "change", schedulePlan);
     on("#top-engine", "click", () => go("engines"));
@@ -2452,7 +2759,9 @@
     on("#run-recommend", "click", async () => {
       const model = $("#run-model").value || (store.settings || {}).last_model || "";
       if (!model) { toast("先选一个模型", true); return; }
-      const res = await api("/api/recommend?model=" + encodeURIComponent(model));
+      const gpuIds = selectedGpuIds();
+      const res = await api("/api/recommend?model=" + encodeURIComponent(model)
+        + "&gpu=" + encodeURIComponent(gpuIds.join(",") || "0"));
       if (!res.ok || !res.preset) { toast("这个模型还没有推荐参数", true); return; }
       const rec = res.preset.settings;
       $("#run-kv").value = rec.kv;
@@ -2465,6 +2774,11 @@
       $("#run-ram").value = rec.ram_reserve_mib;
       $("#run-spec").value = rec.spec;
       $("#run-cache").value = rec.expert_cache || "auto";
+      if (rec.gpu) setGpuPicker(rec.gpu);
+      $("#run-gpu-mode").value = rec.gpu_mode || "";
+      $("#run-peer-reserve").value = rec.peer_reserve_mib ?? 0;
+      $("#run-resident").value = rec.resident_budget_gib ?? 0;
+      syncGpuMode();
       const note = $("#run-rec-note");
       if (note) { note.hidden = false; note.textContent = res.preset.label + "：" + res.preset.note; }
       if (engineBusy()) {
@@ -2536,9 +2850,9 @@
     } catch { /* 忽略 */ }
     await poll();          // 先把状态拿回来，再渲染页面，避免用空表单覆盖配置
     await loadModels();
+    await refreshHw();     // 运行页的显卡勾选项需要先拿到硬件列表
     go((location.hash || "#overview").slice(1));
     loadHot(false);
-    refreshHw();
     setInterval(() => { if (!document.hidden) refreshHw(); }, 3000);
     setInterval(() => { if (!document.hidden) poll(); }, 1500);
     setInterval(() => { if (!document.hidden) pollLogs(); }, 1000);

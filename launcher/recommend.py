@@ -21,7 +21,7 @@ PRESETS = [
             "max_context": 262144,
             "vram_reserve_mib": 512,
             "ram_reserve_mib": 1024,
-            "spec": 4,
+            "spec": 8,
             "expert_cache": "auto",
             "vision": "dynamic",
         },
@@ -39,6 +39,24 @@ PRESETS = [
 ]
 
 LOW_RAM_NOTE = "内存偏紧：n-gram 表改为按需读盘（ple-io direct），速度会略低，但不会被加载时的内存不足打断"
+
+# 本机（2×RTX 5070 Ti 16 GB，主卡 PCIe 5.0 x16、副卡 PCIe 4.0 x4，31.4 GB 内存）实测：
+# split 的解码约快 12~17%，冷长提示词预填充比单卡慢；连续对话有前缀缓存时 split 更合适。
+# MTP 在 split 下用 spec 8 明显快于 4；peer 的 4096 MiB 预留会失败/变慢，最终不用它。
+DUAL_SPLIT_OVERRIDES = {
+    "vram_reserve_mib": 512,
+    "ram_reserve_mib": 3072,
+    "resident_budget_gib": 4,
+    "gpu_mode": "split",
+    "peer_reserve_mib": 0,
+    "spec": 8,
+}
+DUAL_NOTE = (
+    "双卡 split（本机实测调优）：两张 RTX 5070 Ti 按层拆分，解码比单卡 GPU0 约高 12~17%"
+    "（英文约 287、中文约 220、结构化约 558 tok/s），但每次全新的超长提示词预填充明显慢于单卡"
+    "（约 5.9k/7.7k 对比单卡 16.2k/18.8k tok/s）。连续对话命中前缀缓存时 split 更合适；"
+    "若经常一次读入很长的冷文档，改勾单卡 GPU0 会更快。"
+)
 
 
 def suggest(model_name: str, vram_gib: float, ram_gib: float,
@@ -75,3 +93,32 @@ def suggest(model_name: str, vram_gib: float, ram_gib: float,
 
 def model_display_name(model_path: str) -> str:
     return Path(model_path or "").stem
+
+
+def suggest_multi(model_name: str, vram_per_gpu_gib: list[float], ram_gib: float,
+                  ram_avail_gib: float | None = None, gpu_ids: list[int] | None = None) -> dict | None:
+    """双卡推荐：仅匹配「两张卡各自都符合单卡预设档位」的情况，返回本机实测的 split 预设。"""
+    if len(vram_per_gpu_gib) != 2:
+        return None
+    name = (model_name or "").lower()
+    for preset in PRESETS:
+        if not any(key in name for key in preset["match"]):
+            continue
+        low, high = preset["vram_gib"]
+        if not all(low <= v <= high for v in vram_per_gpu_gib):
+            continue
+        if ram_gib < preset["min_ram_gib"]:
+            return None
+        settings = dict(preset["settings"])
+        settings.update(DUAL_SPLIT_OVERRIDES)
+        ids = gpu_ids if gpu_ids and len(gpu_ids) == 2 else [0, 1]
+        settings["gpu"] = ",".join(str(i) for i in ids)
+        card_gib = round(sum(vram_per_gpu_gib) / 2)
+        return {
+            "id": preset["id"] + "-dual-split-tuned",
+            "label": f"Qwen4-35B-A3B · 双卡 {card_gib} GB × 2（split · 本机调优）",
+            "settings": settings,
+            "measured": {},
+            "note": DUAL_NOTE,
+        }
+    return None

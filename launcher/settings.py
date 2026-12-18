@@ -5,6 +5,7 @@ import copy
 import json
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -43,6 +44,8 @@ DEFAULTS = {
     "vision": "dynamic",
     "ple_io": "direct",
     "gpu": "0",
+    "gpu_mode": "",
+    "peer_reserve_mib": 0,
     "resident_budget_gib": 0,
     "vram_reserve_mib": 512,
     "ram_reserve_mib": 1024,
@@ -71,6 +74,7 @@ DEFAULTS = {
 }
 
 WINDOW_MODES = ("webview", "edge", "browser", "none")
+GPU_MODES = ("peer", "split", "pool")
 
 SETTINGS_FILE = DATA_DIR / "settings.json"
 MODELS_FILE = DATA_DIR / "models.json"
@@ -149,6 +153,45 @@ def _auto_model_dirs() -> list[str]:
     return out
 
 
+def _split_gpu_args(extra: str) -> tuple[str, str, int | None]:
+    """从旧的附加参数里取出 --gpu-mode / --peer-reserve-mib，返回 (剩余参数, 模式, 第二卡预留)。"""
+    try:
+        tokens = shlex.split(extra or "", posix=False)
+    except ValueError:
+        return extra, "", None
+    rest: list[str] = []
+    mode = ""
+    reserve: int | None = None
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if tok == "--gpu-mode" and i + 1 < len(tokens):
+            mode = tokens[i + 1].strip('"').lower()
+            i += 2
+            continue
+        if tok.startswith("--gpu-mode="):
+            mode = tok.split("=", 1)[1].strip('"').lower()
+            i += 1
+            continue
+        if tok == "--peer-reserve-mib" and i + 1 < len(tokens):
+            try:
+                reserve = int(tokens[i + 1].strip('"'))
+            except ValueError:
+                pass
+            i += 2
+            continue
+        if tok.startswith("--peer-reserve-mib="):
+            try:
+                reserve = int(tok.split("=", 1)[1].strip('"'))
+            except ValueError:
+                pass
+            i += 1
+            continue
+        rest.append(tok)
+        i += 1
+    return " ".join(rest), mode, reserve
+
+
 def load() -> dict:
     ensure_dirs()
     data = _read_json(SETTINGS_FILE, {})
@@ -216,6 +259,29 @@ def load() -> dict:
             pass
     mode = str(merged.get("window_mode") or "webview").strip().lower()
     merged["window_mode"] = mode if mode in WINDOW_MODES else "webview"
+    # 旧配置把双卡参数写在了附加参数里：迁移成独立字段，界面才能显示和编辑
+    raw = data if isinstance(data, dict) else {}
+    if isinstance(merged.get("extra_args"), str) and merged["extra_args"].strip():
+        cleaned, gpu_mode, peer_reserve = _split_gpu_args(merged["extra_args"])
+        migrated = False
+        if gpu_mode and not raw.get("gpu_mode"):
+            merged["gpu_mode"] = gpu_mode
+            migrated = True
+        if peer_reserve is not None and not raw.get("peer_reserve_mib"):
+            merged["peer_reserve_mib"] = peer_reserve
+            migrated = True
+        if migrated:
+            merged["extra_args"] = cleaned
+            try:
+                _write_json(SETTINGS_FILE, merged)
+            except OSError:
+                pass
+    gpu_mode = str(merged.get("gpu_mode") or "").strip().lower()
+    merged["gpu_mode"] = gpu_mode if gpu_mode in GPU_MODES else ""
+    try:
+        merged["peer_reserve_mib"] = max(0, int(merged.get("peer_reserve_mib") or 0))
+    except (TypeError, ValueError):
+        merged["peer_reserve_mib"] = 0
     return merged
 
 
@@ -224,6 +290,12 @@ def save(settings: dict) -> dict:
     merged.update({k: v for k, v in settings.items() if k in merged})
     mode = str(merged.get("window_mode") or "webview").strip().lower()
     merged["window_mode"] = mode if mode in WINDOW_MODES else "webview"
+    gpu_mode = str(merged.get("gpu_mode") or "").strip().lower()
+    merged["gpu_mode"] = gpu_mode if gpu_mode in GPU_MODES else ""
+    try:
+        merged["peer_reserve_mib"] = max(0, int(merged.get("peer_reserve_mib") or 0))
+    except (TypeError, ValueError):
+        merged["peer_reserve_mib"] = 0
     _write_json(SETTINGS_FILE, merged)
     return merged
 

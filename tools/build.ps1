@@ -1,11 +1,14 @@
 # Build a single-file, self-contained BasaltLauncher.exe with PyInstaller.
 #
-#   python -m pip install pyinstaller
+#   python -m pip install pyinstaller psutil
 #   powershell -ExecutionPolicy Bypass -File tools\build.ps1
 #
 # Output: dist\BasaltLauncher.exe
 # The exe bundles the Python runtime and the web/ assets; the engine still needs
 # its own Python with numpy/jinja2/... (reported by Settings -> self-check).
+# psutil is bundled into the launcher itself for richer telemetry (network
+# throughput, CPU frequency, disk I/O rates); without it the monitor page
+# degrades gracefully and shows "需要 psutil".
 param(
     [switch]$Console,   # build with a console window (useful for debugging)
     [switch]$Package    # also produce dist\BasaltLauncher-v<version>-windows-x64.zip
@@ -32,6 +35,7 @@ try {
         '--hidden-import', 'webview.platforms.edgechromium',
         '--collect-all', 'webview',
         '--collect-all', 'pythonnet',
+        '--collect-all', 'psutil',
         '--exclude-module', 'tkinter',
         '--exclude-module', 'unittest',
         '--exclude-module', 'pydoc',

@@ -73,6 +73,16 @@ BasaltLauncher\
 - **全部启动参数**：端口、上下文长度、KV 精度与 KV 驻留、并发、视觉、专家表读取、投机窗口、专家缓存、显存/内存预留、附加参数、局域网
 - **控制**：启动 / 停止 / 重启、API Key、实时控制台
 - **推荐参数**：一键填入实测过的配置；模型运行时参数锁定，停止后可改
+- **多显卡**：显卡多选与 peer / split 工作模式，见下节
+
+### 多显卡
+
+- **显卡多选**：「运行」页可勾选多张 NVIDIA 显卡；第二张卡需与主卡同为 Blackwell（RTX 50 系），编号小的是主卡
+- **工作模式**：`split` 把模型按层拆到两张卡——解码更快，但全新超长提示词的冷预填充更慢；`peer` 让第二张卡分担专家——专家行要走 PCIe，副卡链路慢（如 PCIe x4）时收益有限
+- **第二卡显存预留**：第二张卡也要跑显示或其它程序时调大（仅 peer 模式生效）
+- **常驻内存专家上限**：限制锁页内存里的专家缓存；内存紧张时调低
+- **推荐参数**：检测到双卡时给出按实测调优的多卡预设
+- 占用预估逐卡列出权重 / 专家 / 预算分配；概览与监测页每卡独立的负载、显存行与曲线
 
 ### 对话测试
 
@@ -80,7 +90,9 @@ BasaltLauncher\
 
 ### 监测
 
-CPU / 内存 / 磁盘 / 网络 / GPU 负载 / GPU 显存六项实时指标，每项都带折线图；另有引擎侧指标和**专家图**——每格一个专家，蓝=显存、灰=内存、琥珀=SSD，亮的是最近 1 秒被用到的。
+CPU / 内存 / 磁盘 / 网络 / GPU 负载 / GPU 显存六项实时指标，每项都带折线图；多卡时每张卡各有独立的负载 / 显存行与曲线（主卡、副卡分色）。另有引擎侧指标和**专家图**——每格一个专家，蓝=显存、灰=内存、琥珀=SSD，亮的是最近 1 秒被用到的。
+
+网络吞吐、CPU 频率与磁盘读写速率来自启动器内置的 psutil；缺失时这几项显示「需要 psutil」，其余功能不受影响。
 
 ### 设置
 
@@ -128,6 +140,7 @@ engines\
 - 已验证引擎版本：0.7.1 / 0.7.3
 - 引擎需要 Python 3.12+，依赖：`numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`；引擎 0.8.0 起会按自带的 `uv.lock` 严格校验版本，启动器的一键修复会在引擎目录建 `.venv` 并安装锁定版本
 - 引擎还要 CUDA 13 运行库与 cuBLAS（`cublas64_13.dll`、`cublasLt64_13.dll`）；缺了会以 `-1073741515` 退出
+- 启动器 exe 自带 psutil：监测页的网卡吞吐、CPU 频率、磁盘读写速率与引擎进程内存估算依赖它；缺失时这些项显示「需要 psutil」，不影响启动与推理
 - 这些都由「设置 → 启动器自检」检查，缺 Python / 缺 CUDA 可以直接一键修复
 
 ## 局域网访问与安全
@@ -182,7 +195,7 @@ python -m launcher.main                # 或 .\run.ps1 / start.bat
 发行包是 zip，里面是自包含的单文件 exe 加两个空目录：
 
 ```powershell
-python -m pip install pyinstaller pywebview
+python -m pip install pyinstaller pywebview psutil
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
 # 产物：dist\BasaltLauncher-v<版本>-windows-x64.zip（约 13.8 MB）
 ```

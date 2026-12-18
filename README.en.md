@@ -73,6 +73,16 @@ Scans model folders for `.basalt` packs, imports them manually, sets the current
 - **Every launch parameter**: port, context, KV precision and residency, concurrency, vision, expert table I/O, speculative window, expert cache, VRAM/RAM reserves, extra args, LAN
 - **Control**: start / stop / restart, API key, live console
 - **Recommended settings**: one click to fill a measured configuration; parameters lock while the model runs
+- **Multi-GPU**: per-GPU selection with peer / split working modes, see below
+
+### Multi-GPU
+
+- **GPU multi-select**: tick any number of NVIDIA GPUs on the Run page; the second GPU must also be Blackwell (RTX 50 series) and the lowest index is the main GPU
+- **Working mode**: `split` puts whole layers on each GPU — faster decoding, but slower cold prefill of brand-new very long prompts; `peer` lets the second GPU share experts — expert rows travel over PCIe, with little gain when the second GPU sits on a slow link (e.g. PCIe x4)
+- **Second-GPU VRAM reserve**: raise it when the second GPU also drives a display or other apps (peer mode only)
+- **Resident-RAM expert cap**: limits the page-locked expert cache; lower it when RAM is tight
+- **Recommended settings**: dual-GPU machines get a tuned multi-GPU preset
+- The footprint estimate lists per-GPU weight / expert / budget splits; Overview and Monitor show separate load and memory rows and curves for each card
 
 ### Chat
 
@@ -80,7 +90,9 @@ A small self-test chat: every reply reports first-token latency, decode/prefill 
 
 ### Monitor
 
-CPU / RAM / disk / network / GPU load / GPU memory, **each with a line chart**, plus engine metrics and an **expert map** — one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second.
+CPU / RAM / disk / network / GPU load / GPU memory, **each with a line chart**, plus engine metrics and an **expert map** — one cell per expert, blue = VRAM, grey = RAM, amber = SSD; bright cells were used in the last second. With multiple GPUs each card gets its own load / memory row and chart (main and second in different colours).
+
+Network throughput, CPU frequency and disk I/O rates come from the psutil bundled into the launcher; without it those items show a "psutil required" notice and everything else keeps working.
 
 ### Settings
 
@@ -128,6 +140,7 @@ engines\
 - Verified engine versions: 0.7.1 / 0.7.3
 - The engine needs Python 3.12+ with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`; since engine 0.8.0 it verifies versions against its bundled `uv.lock`, and the launcher's one-click repair builds the engine's own `.venv` at those pinned versions
 - It also needs the CUDA 13 runtime and cuBLAS (`cublas64_13.dll`, `cublasLt64_13.dll`); without them it exits with `-1073741515`
+- The launcher exe bundles psutil: network throughput, CPU frequency, disk I/O rates and the engine-process memory estimate on the Monitor page use it; without it those items show a notice and neither starting nor inference is affected
 - Settings → Self-check verifies all of this and can repair missing Python or CUDA
 
 ## LAN access and security
@@ -178,7 +191,7 @@ python -m launcher.main                # or .\run.ps1 / start.bat
 Releases are a zip containing a self-contained single-file exe and two empty folders:
 
 ```powershell
-python -m pip install pyinstaller pywebview
+python -m pip install pyinstaller pywebview psutil
 powershell -ExecutionPolicy Bypass -File tools\build.ps1 -Package
 # -> dist\BasaltLauncher-v<version>-windows-x64.zip (~13.8 MB)
 ```

@@ -499,7 +499,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             overrides = {}
             for key in ("ctx", "kv", "max_running", "vram_reserve_mib", "ram_reserve_mib",
-                        "resident_budget_gib", "expert_cache", "kv_resident"):
+                        "resident_budget_gib", "expert_cache", "kv_resident",
+                        "gpu", "gpu_mode", "peer_reserve_mib"):
                 value = query.get(key, [None])[0]
                 if value not in (None, ""):
                     overrides[key] = value
@@ -511,16 +512,40 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": True, "preset": None})
                 return
             hw = telemetry.snapshot()
-            gpus = hw.get("gpus") or [{}]
-            vram_gib = (gpus[0].get("vram_total_mib") or 0) / 1024
+            gpus = hw.get("gpus") or []
+            by_index = {int(g.get("index", 0)): g for g in gpus}
+            spec = str((query.get("gpu") or [settings.get("gpu") or "0"])[0]).strip()
+            chosen: list[dict] = []
+            if spec.lower() == "all":
+                chosen = list(gpus)
+            else:
+                for part in spec.split(","):
+                    try:
+                        idx = int(part.strip())
+                    except ValueError:
+                        continue
+                    g = by_index.get(idx)
+                    if g is not None and g not in chosen:
+                        chosen.append(g)
+            if not chosen and gpus:
+                chosen = [gpus[0]]
+            per_gpu_gib = [(g.get("vram_total_mib") or 0) / 1024 for g in chosen]
+            gpu_ids = [int(g.get("index", i)) for i, g in enumerate(chosen)]
             mem = hw.get("memory") or {}
             ram_gib = mem.get("total", 0) / 1024 ** 3
             ram_avail_gib = mem.get("available", 0) / 1024 ** 3
             info = mod.file_info(Path(model)) if Path(model).exists() else {}
-            preset = recommend.suggest(info.get("name") or Path(model).stem, vram_gib,
-                                       ram_gib, ram_avail_gib)
+            name = info.get("name") or Path(model).stem
+            if len(chosen) >= 2:
+                preset = recommend.suggest_multi(name, per_gpu_gib, ram_gib,
+                                                 ram_avail_gib, gpu_ids)
+            else:
+                preset = recommend.suggest(name, per_gpu_gib[0] if per_gpu_gib else 0,
+                                           ram_gib, ram_avail_gib)
             self._json({"ok": True, "preset": preset,
-                        "hw": {"vram_gib": round(vram_gib, 1),
+                        "hw": {"vram_gib": round(sum(per_gpu_gib), 1),
+                               "vram_per_gpu_gib": [round(v, 1) for v in per_gpu_gib],
+                               "gpu_count": len(chosen), "gpu_ids": gpu_ids,
                                "ram_gib": round(ram_gib, 1),
                                "ram_avail_gib": round(ram_avail_gib, 1)}})
             return
