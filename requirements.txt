@@ -1,3 +1,8 @@
 ﻿# Basalt 启动器本身只用 Python 标准库（3.10+）。
+# 例外：psutil 会被打包进启动器 exe，用于更丰富的遥测
+# （网卡实时吞吐、CPU 频率、磁盘读写速率、引擎进程内存估算）。
+# 没有它启动器也能运行，只是监测页相应项目显示「需要 psutil」。
+# 构建时：python -m pip install pyinstaller psutil
+
 # 引擎（basalt.exe serve）需要它自己的依赖，不在本文件范围内：
 #   numpy jinja2 pyyaml regex tqdm pillow pypdf psutil

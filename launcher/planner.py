@@ -130,6 +130,34 @@ def other_vram_mib(used_mib: int, engine_mib: int, same_model: bool) -> int:
     return max(used_mib - engine_mib, 700)
 
 
+def _select_gpus(gpus: list[dict], spec: str) -> list[dict]:
+    """按 gpu 设置（"0"、"0,1" 或 "all"）挑出要规划的显卡，顺序与设置一致。"""
+    by_index: dict[int, dict] = {}
+    order: list[int] = []
+    for pos, g in enumerate(gpus):
+        try:
+            idx = int(g.get("index", pos))
+        except (TypeError, ValueError):
+            continue
+        if idx not in by_index:
+            by_index[idx] = g
+            order.append(idx)
+    text = str(spec or "").strip().lower()
+    if text == "all":
+        return [by_index[i] for i in order]
+    chosen: list[int] = []
+    for part in text.split(","):
+        try:
+            idx = int(part.strip())
+        except ValueError:
+            continue
+        if idx in by_index and idx not in chosen:
+            chosen.append(idx)
+    if not chosen and order:
+        chosen = [order[0]]
+    return [by_index[i] for i in chosen]
+
+
 def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict:
     info = packinfo.load(model_path)
     if not info.get("ok"):
@@ -147,6 +175,16 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     vram_reserve = int(pick("vram_reserve_mib", settings.get("vram_reserve_mib") or 700))
     ram_reserve = int(pick("ram_reserve_mib", settings.get("ram_reserve_mib") or 2048))
     expert_cache_raw = pick("expert_cache", settings.get("expert_cache") or "auto")
+    gpu_spec = str(pick("gpu", settings.get("gpu") or "0"))
+    gpu_mode = str(pick("gpu_mode", settings.get("gpu_mode") or "")).strip().lower()
+    try:
+        peer_reserve = int(pick("peer_reserve_mib", settings.get("peer_reserve_mib") or 0)) or 600
+    except (TypeError, ValueError):
+        peer_reserve = 600
+    try:
+        resident_budget_gib = int(pick("resident_budget_gib", settings.get("resident_budget_gib") or 0))
+    except (TypeError, ValueError):
+        resident_budget_gib = 0
 
     arch = info["arch"]
     n_experts = max(int(arch.get("experts") or 0), 1)
@@ -158,20 +196,56 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     kv_vram = packinfo.kv_gib(arch, resident_cells, kv_type) if resident_cells else kv_total
     kv_ram = max(kv_total - kv_vram, 0.0)
 
-    vram_total_mib, vram_used_mib, engine_used_mib = _vram_by_process()
+    snap = telemetry.snapshot()
+    all_gpus = snap.get("gpus") or []
+    sel_gpus = _select_gpus(all_gpus, gpu_spec)
+    if not sel_gpus:
+        total, used, _ = _vram_by_process()
+        sel_gpus = [{"index": 0, "vram_total_mib": total, "vram_used_mib": used}]
+    n_gpu = len(sel_gpus)
+    vram_total_mib = sum(int(g.get("vram_total_mib") or 0) for g in sel_gpus)
+    vram_used_mib = sum(int(g.get("vram_used_mib") or 0) for g in sel_gpus)
     running, running_model = _engine_state(settings)
     same_model = running and (not running_model or _same_path(running_model, model_path))
-    # 引擎自己占的显存不算「其它程序」；引擎自报的数字常常就是整卡占用，减完可能为 0
-    vram_other_mib = other_vram_mib(vram_used_mib, engine_used_mib, same_model)
     # 引擎还要给 CUDA 图 / scratch / 头留地方，实测约 1.5 GiB
     graph_mib = 1536
     vram_total = vram_total_mib / 1024
-    vram_free_budget = max(vram_total - vram_other_mib / 1024 - vram_reserve / 1024 - graph_mib / 1024, 0)
+    gpu_totals_gib = [int(g.get("vram_total_mib") or 0) / 1024 for g in sel_gpus]
+    main_budget = 0.0
+    peer_budgets: list[float] = []
+    per_card_experts: list[int] = []
+    if n_gpu <= 1:
+        engine_used_mib = _engine_vram_mib()
+        # 引擎自己占的显存不算「其它程序」；引擎自报的数字常常就是整卡占用，减完可能为 0
+        vram_other_mib = other_vram_mib(vram_used_mib, engine_used_mib, same_model)
+        vram_free_budget = max(vram_total - vram_other_mib / 1024 - vram_reserve / 1024 - graph_mib / 1024, 0)
+    else:
+        # 多卡：正在运行同一个模型时，按每卡桌面基线 700 MiB 算；否则用 nvidia-smi 的已用量
+        others = ([700] * n_gpu if same_model else
+                  [max(int(g.get("vram_used_mib") or 0), 700) for g in sel_gpus])
+        vram_other_mib = sum(others)
+        if gpu_mode == "split":
+            # 层拆分：每张卡各留显存预留，固定权重和 KV 也分散在各卡（按总预算近似）
+            card_budget = sum(
+                max(int(g.get("vram_total_mib") or 0) / 1024 - others[i] / 1024 - vram_reserve / 1024, 0)
+                for i, g in enumerate(sel_gpus))
+            vram_free_budget = max(card_budget - graph_mib / 1024, 0)
+        else:
+            # peer：主卡留显存预留 + 计算图，其余卡各留 peer-reserve（引擎默认 600）
+            # 注意：这里必须用主卡自己的容量，不能把两张卡的总和又算进主卡
+            main_budget = max(gpu_totals_gib[0] - others[0] / 1024
+                              - vram_reserve / 1024 - graph_mib / 1024, 0)
+            peer_budgets = [
+                max(gpu_totals_gib[i] - others[i] / 1024 - peer_reserve / 1024, 0)
+                for i in range(1, n_gpu)]
+            vram_free_budget = main_budget + sum(peer_budgets)
 
-    ram = telemetry.snapshot()["memory"]
+    ram = snap["memory"]
     engine_ram_gib = _engine_ram_gib()          # 引擎已经在跑时，它占的内存要从「已用」里还回来
     ram_avail = ram["available"] / GiB + engine_ram_gib
     ram_budget = max(ram_avail - ram_reserve / 1024 - 1.0 - kv_ram, 0)     # 1 GiB 给锁页拷贝/文件缓存
+    if resident_budget_gib > 0:
+        ram_budget = min(ram_budget, float(resident_budget_gib))
 
     room_for_experts = vram_free_budget - fixed_gib - kv_vram
     if room_for_experts <= 0:
@@ -187,8 +261,23 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
         if requested_cache is not None:
             experts_gpu = min(experts_gpu, max(requested_cache, 0))
 
+    if n_gpu <= 1:
+        per_card_experts = [experts_gpu]
+    elif gpu_mode != "split":
+        # peer：主卡先拿，剩余分给 peer 卡；每张卡按自己的预算分别取整
+        main_room = max(main_budget - fixed_gib - kv_vram, 0)
+        caps = [int(main_room // per_expert_gib) if per_expert_gib else 0]
+        caps += [int(b // per_expert_gib) if per_expert_gib else 0 for b in peer_budgets]
+        caps = [max(0, c) for c in caps]
+        left = min(experts_gpu, sum(caps))
+        for cap in caps:
+            take = min(cap, left)
+            per_card_experts.append(take)
+            left -= take
+        experts_gpu = sum(per_card_experts)
+
     remaining = n_experts - experts_gpu
-    # 贪心：不设「常驻专家预算」上限，内存能用多少就放多少（只留系统预留与锁页下限）
+    # 内存能用多少就放多少（只留系统预留与锁页下限）；设置了常驻专家上限时按上限截断
     ram_room_gib = ram_budget
     experts_ram = min(remaining, int(ram_room_gib // per_expert_gib)) if per_expert_gib else remaining
     experts_ram = max(experts_ram, 0)
@@ -200,8 +289,32 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     file_used = experts_file * per_expert_gib
     ple_gib = info["file_gib"]
 
+    # 每张卡单独的估算：peer 下固定权重与 KV 在主卡，专家按各卡预算分配
+    cards: list[dict] = []
+    for i, g in enumerate(sel_gpus):
+        idx = int(g.get("index", i))
+        name = str(g.get("name") or "GPU")
+        total_gib = round(gpu_totals_gib[i], 1)
+        if len(per_card_experts) == n_gpu:
+            if i == 0:
+                used_gib = fixed_gib + kv_vram + per_card_experts[0] * per_expert_gib
+                role, role_label = "main", "主卡"
+            else:
+                used_gib = per_card_experts[i] * per_expert_gib
+                role, role_label = "peer", "peer"
+            cards.append({"index": idx, "name": name, "role": role, "role_label": role_label,
+                          "total_gib": total_gib, "used_gib": round(used_gib, 2),
+                          "experts": per_card_experts[i]})
+        else:
+            # split：各卡具体层/权重以引擎为准，这里只列卡和容量
+            cards.append({"index": idx, "name": name, "role": "split", "role_label": "split",
+                          "total_gib": total_gib, "used_gib": None})
+
     tips = []
     level = "ok"
+    if n_gpu > 1:
+        mode_name = gpu_mode if gpu_mode in ("peer", "split", "pool") else "peer"
+        tips.append(f"多卡按 {mode_name} 模式估算：{n_gpu} 张卡共用显存预算；实际占用以引擎日志为准")
     if same_model:
         tips.append("这个模型正在运行，上面的数字是按当前参数重新加载后的估算")
     leftover = _leftover_engines()
@@ -239,6 +352,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
 
     return {
         "ok": True,
+        "cards": cards,
         "model": {
             "path": info["path"],
             "name": info["name"],
@@ -260,10 +374,16 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
             "ram_reserve_mib": ram_reserve,
             "expert_cache": str(expert_cache_raw),
             "kv_resident": kv_resident,
+            "gpu": gpu_spec,
+            "gpu_mode": gpu_mode,
+            "peer_reserve_mib": peer_reserve,
+            "resident_budget_gib": resident_budget_gib,
         },
         "hw": {
             "vram_total_mib": vram_total_mib,
             "vram_other_mib": vram_other_mib,
+            "gpu_count": n_gpu,
+            "gpu_mode": gpu_mode,
             "ram_total_gib": round(ram["total"] / GiB, 1),
             "ram_available_gib": round(ram_avail, 1),
             "engine_running": running,
@@ -272,7 +392,7 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
         "tiers": [
             {
                 "key": "gpu",
-                "label": "显卡",
+                "label": "显卡" if n_gpu <= 1 else f"显卡 × {n_gpu}",
                 "total_gib": round(vram_total, 1),
                 "used_gib": round(gpu_used, 2),
                 "parts": [
@@ -281,7 +401,11 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
                     {"label": (f"KV（{kv_type} · 驻留 {resident_cells:,} / {ctx:,} ctx）"
                                if resident_cells else f"KV（{kv_type} · {ctx:,} ctx）"),
                      "gib": round(kv_vram, 3)},
-                    {"label": "其它程序 / 计算图", "gib": round((vram_other_mib + graph_mib) / 1024, 2)},
+                    {"label": ("其它程序 / 计算图" if n_gpu <= 1 else "其它程序 / 计算图 / 多卡预留"),
+                     "gib": round((vram_other_mib + graph_mib) / 1024
+                                  + (0 if n_gpu <= 1 else
+                                     (n_gpu * vram_reserve if gpu_mode == "split"
+                                      else vram_reserve + (n_gpu - 1) * peer_reserve) / 1024), 2)},
                 ],
             },
             {
