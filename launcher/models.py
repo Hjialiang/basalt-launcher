@@ -3,24 +3,30 @@ from __future__ import annotations
 
 import hashlib
 import shutil
-import struct
 import time
 from pathlib import Path
 
+from . import packinfo
 from . import settings as cfg
 
 MAGIC = b"BASALTMF"
-SUPPORTED_VERSION = 2
+SUPPORTED_VERSIONS = (2, 3)
 
 
 def file_info(path: Path) -> dict:
-    """读 .basalt 头部：magic、格式版本、内含 section 名称、大小。"""
+    """读 .basalt 头部：magic、格式版本、内含 section 名称、大小。
+
+    支持 v2 单文件，以及 v3 分卷（只接受 -01.basalt 启动卷，并检查其余分卷是否齐全）。
+    """
     info = {
         "path": str(path),
         "name": path.stem,
         "size": 0,
         "valid": False,
         "version": None,
+        "part": 0,
+        "parts": 1,
+        "part_paths": [str(path)],
         "sections": [],
         "error": "",
     }
@@ -33,36 +39,43 @@ def file_info(path: Path) -> dict:
         return info
 
     try:
-        with path.open("rb") as fh:
-            head = fh.read(4096)
-    except OSError as exc:
-        info["error"] = f"读不到文件：{exc}"
+        head = packinfo.read_head(path)
+    except Exception as exc:      # noqa: BLE001
+        info["error"] = str(exc)
         return info
 
-    if len(head) < 16 or head[:8] != MAGIC:
-        info["error"] = "不是 Basalt 模型文件（缺少 BASALTMF 头）"
-        return info
-
-    version = struct.unpack_from("<I", head, 8)[0]
+    version = int(head.get("version") or 0)
     info["version"] = version
-    if version != SUPPORTED_VERSION:
-        info["error"] = f"文件格式版本 {version}，引擎只读版本 {SUPPORTED_VERSION}"
+    info["part"] = int(head.get("part") or 0)
+    info["parts"] = int(head.get("parts") or 1)
+    if version not in SUPPORTED_VERSIONS:
+        info["error"] = f"文件格式版本 {version}，启动器支持 v2 和 v3"
         return info
+    if version == 3 and info["part"] != 0:
+        info["error"] = "这是分卷模型后面的分卷，请选择 -01.basalt 启动卷"
+        return info
+    if version == 3:
+        paths = list(head.get("part_paths") or [])
+        sizes = list(head.get("part_sizes") or [])
+        for i, name in enumerate(paths):
+            part = Path(name)
+            if not part.is_file():
+                info["error"] = f"缺少分卷文件：{part.name}"
+                return info
+            try:
+                actual = part.stat().st_size
+            except OSError as exc:
+                info["error"] = f"读不到分卷 {part.name}：{exc}"
+                return info
+            if i < len(sizes) and actual < int(sizes[i]):
+                info["error"] = f"分卷文件不完整：{part.name}"
+                return info
+        info["size"] = int(head.get("total") or info["size"])
+        info["part_paths"] = paths
+        info["name"] = packinfo.pack_stem(path, version)
 
     info["valid"] = True
-    # section 名字是头部的可打印字符串，形如 tokenizer/merges.txt、vision/mmproj
-    names = []
-    buf = bytearray()
-    for byte in head:
-        if 0x20 <= byte < 0x7F:
-            buf.append(byte)
-        else:
-            if len(buf) >= 4:
-                text = buf.decode("ascii", "ignore")
-                if "/" in text and "." in text and len(text) < 80:
-                    names.append(text)
-            buf.clear()
-    info["sections"] = names[:12]
+    info["sections"] = [s["name"] for s in head.get("sections", [])][:12]
     return info
 
 
@@ -84,6 +97,9 @@ def scan(settings: dict) -> list:
             if key in seen_paths:
                 continue
             info = file_info(path)
+            if info.get("version") == 3 and info.get("part", 0) != 0:
+                # 分卷的后卷由 -01.basalt 启动卷一起管理，不单独列出来
+                continue
             eid = _entry_id(path)
             entries[eid] = {
                 "id": eid,
@@ -118,29 +134,36 @@ def scan(settings: dict) -> list:
 
 
 def import_path(path_str: str, copy_into: str | None = None) -> tuple[bool, str, dict | None]:
-    """登记一个模型文件；copy_into 非空时先复制到该目录。"""
+    """登记一个模型文件；copy_into 非空时先复制到该目录（v3 分卷会全部复制）。"""
     path = Path(path_str)
     if not path.exists() or not path.is_file():
         return False, f"文件不存在：{path}", None
     if path.suffix.lower() != ".basalt":
         return False, "只支持 .basalt 模型文件", None
 
-    if copy_into:
-        dest_dir = Path(copy_into)
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        dest = dest_dir / path.name
-        if dest.exists() and dest.resolve() != path.resolve():
-            return False, f"目标已存在：{dest}", None
-        if not dest.exists():
-            try:
-                shutil.copy2(path, dest)
-            except OSError as exc:
-                return False, f"复制失败：{exc}", None
-        path = dest
-
     info = file_info(path)
     if not info["valid"]:
         return False, info["error"] or "模型文件校验失败", None
+
+    if copy_into:
+        dest_dir = Path(copy_into)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        parts = [Path(q) for q in (info.get("part_paths") or [path])]
+        targets = [(src, dest_dir / src.name) for src in parts]
+        for src, dest in targets:
+            if dest.exists() and dest.resolve() != src.resolve():
+                return False, f"目标已存在：{dest}", None
+        for src, dest in targets:
+            if dest.exists():
+                continue
+            try:
+                shutil.copy2(src, dest)
+            except OSError as exc:
+                return False, f"复制失败：{exc}", None
+        path = dest_dir / path.name
+        info = file_info(path)
+        if not info["valid"]:
+            return False, info["error"] or "复制后的模型文件校验失败", None
 
     entries = cfg.models_registry()
     if any(str(Path(e["path"]).resolve()).lower() == str(path.resolve()).lower() for e in entries):
@@ -148,7 +171,7 @@ def import_path(path_str: str, copy_into: str | None = None) -> tuple[bool, str,
 
     entry = {
         "id": _entry_id(path),
-        "name": path.stem,
+        "name": info.get("name") or path.stem,
         "path": str(path),
         "added_at": time.time(),
         "source": "import",
@@ -167,7 +190,9 @@ def remove(entry_id: str, delete_file: bool = False) -> tuple[bool, str]:
     cfg.save_models(entries)
     if delete_file:
         try:
-            Path(target["path"]).unlink()
+            info = file_info(Path(target["path"]))
+            for name in (info.get("part_paths") or [target["path"]]):
+                Path(name).unlink()
             return True, "已从列表移除并删除文件"
         except OSError as exc:
             return False, f"已从列表移除，但删除文件失败：{exc}"

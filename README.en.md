@@ -35,7 +35,7 @@ Install or select an engine under **Engine management**, import a `.basalt` pack
 Notes:
 
 - The built-in window needs the **WebView2 Runtime** (bundled with Windows 11; installed with Edge on Windows 10). If missing, the launcher falls back to an Edge app window, then the default browser
-- Only the engine (`basalt.exe serve`) needs Python 3.12+ and its dependencies; Self-check lists what is missing or differs from `uv.lock`, and can install it
+- Only the engine (`basalt.exe serve`) needs Python 3.12–3.14 and its dependencies; Self-check lists what is missing or differs from `uv.lock`, and can install it
 - The exe is unsigned; choose "Run anyway" if SmartScreen warns
 
 ## Interface
@@ -65,7 +65,7 @@ Engine and model side by side: version, pid, port, uptime, size, context, KV, lo
 
 ### Models
 
-Scans model folders for `.basalt` packs, imports them manually, sets the current model, reveals the file, removes it. Paths only — no network downloads.
+Scans model folders for `.basalt` packs, imports them manually, sets the current model, reveals the file, removes it. Paths only — no network downloads. Supports v2 single-file packs and v3 packs in parts: select the `-01.basalt` start part, and the launcher checks that the other parts are present; importing into a model folder copies all parts of the pack.
 
 ### Run
 
@@ -137,8 +137,8 @@ engines\
    └─ requirements.txt
 ```
 
-- Verified engine versions: 0.7.1 / 0.7.3
-- The engine needs Python 3.12+ with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`; since engine 0.8.0 it verifies versions against its bundled `uv.lock`, and the launcher's one-click repair builds the engine's own `.venv` at those pinned versions
+- Verified engine versions: 0.7.1 / 0.7.3 / 0.8.0 / 0.10.0
+- The engine needs Python 3.12–3.14 with `numpy / jinja2 / pyyaml / regex / tqdm / pillow / pypdf / psutil`; since engine 0.8.0 it verifies versions against its bundled `uv.lock`, and the launcher's one-click repair builds the engine's own `.venv` at those pinned versions
 - It also needs the CUDA 13 runtime and cuBLAS (`cublas64_13.dll`, `cublasLt64_13.dll`); without them it exits with `-1073741515`
 - The launcher exe bundles psutil: network throughput, CPU frequency, disk I/O rates and the engine-process memory estimate on the Monitor page use it; without it those items show a notice and neither starting nor inference is affected
 - Settings → Self-check verifies all of this and can repair missing Python or CUDA

@@ -400,7 +400,7 @@ def detect(settings: dict, model_path: str = "") -> dict:
         else:
             items.append(_item("model", "模型文件", "fail",
                                f"{Path(model_path).name}：{info['error']}",
-                               "只支持格式版本 2 的 .basalt 文件"))
+                               "支持格式 v2 单文件与 v3 分卷；分卷请选择 -01.basalt 启动卷"))
     else:
         items.append(_item("model", "模型文件", "warn", "还没有选择模型", "到「模型管理」导入 .basalt 文件"))
 

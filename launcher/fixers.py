@@ -291,7 +291,7 @@ def _fix_python_uv(engine: Path, settings: dict) -> str:
     if uv:
         _progress(35, "uv sync（按 uv.lock 安装依赖）")
         _log(f"在引擎目录执行 uv sync：{engine}")
-        code, out = _run([uv, "sync"], 300, cwd=str(engine))
+        code, out = _run([uv, "sync"], 120, cwd=str(engine))
         _log(_tail(out, 800))
         synced = code == 0 and venv_python.is_file()
         if not synced:
