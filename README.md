@@ -1,6 +1,6 @@
 # Basalt 启动器
 
-[![version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
+[![version](https://img.shields.io/badge/version-0.3.4-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [简体中文](README.md) · [English](README.en.md)
 
 给 [Basalt](https://github.com/jesdga95/basalt) 推理引擎做的 Windows 图形启动器：管理引擎版本、挑选 `.basalt` 模型、调启动参数、看硬件与引擎指标，需要时开局域网访问。**它不提供对话产品**——对话交给你的 Agent 或客户端，用界面给出的 `http://127.0.0.1:8080/v1` 接入。
@@ -17,9 +17,9 @@
 
 ## 下载安装
 
-最新版本：**[v0.3.2](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
+最新版本：**[v0.3.4](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
 
-1. 下载 `BasaltLauncher-v0.3.2-windows-x64.zip`
+1. 下载 `BasaltLauncher-v0.3.4-windows-x64.zip`
 2. 解压到任意可写目录（不要放 `C:\Program Files`，除非用管理员运行）
 3. 双击 `BasaltLauncher\BasaltLauncher.exe`
 

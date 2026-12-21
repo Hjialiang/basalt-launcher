@@ -1,6 +1,6 @@
 # Basalt Launcher
 
-[![version](https://img.shields.io/badge/version-0.3.2-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
+[![version](https://img.shields.io/badge/version-0.3.4-blue)](https://github.com/Hjialiang/basalt-launcher/releases)
 [English](README.en.md) · [简体中文](README.md)
 
 A Windows GUI launcher for the [Basalt](https://github.com/jesdga95/basalt) inference engine: manage engine versions, pick `.basalt` model packs, tune launch parameters, watch hardware and engine metrics, and expose it on your LAN when needed. **It is not a chat product** — point your own agent or client at `http://127.0.0.1:8080/v1`.
@@ -17,9 +17,9 @@ Since 0.3.0 the UI runs in a **WebView2 window**: no extra Edge instance, no bro
 
 ## Install
 
-Latest: **[v0.3.2](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
+Latest: **[v0.3.4](https://github.com/Hjialiang/basalt-launcher/releases/latest)**
 
-1. Download `BasaltLauncher-v0.3.2-windows-x64.zip`
+1. Download `BasaltLauncher-v0.3.4-windows-x64.zip`
 2. Extract to a writable folder (avoid `C:\Program Files` unless running as admin)
 3. Run `BasaltLauncher\BasaltLauncher.exe`
 
