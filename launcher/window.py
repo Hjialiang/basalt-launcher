@@ -5,6 +5,7 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from ctypes import wintypes
@@ -56,28 +57,272 @@ def enable_dpi_awareness() -> None:
 
 
 def dpi_scale() -> float:
-    if sys.platform != "win32":
-        return 1.0
+    """主屏缩放（日志/兼容用）。"""
     try:
-        return max(1.0, ctypes.windll.user32.GetDpiForSystem() / 96.0)
+        return float(_primary_monitor().get("scale") or 1.0)
     except Exception:      # noqa: BLE001
         return 1.0
+
+
+# ---------- 显示器 / 窗口几何 ----------
+class _MONITORINFOEXW(ctypes.Structure):
+    _fields_ = [
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+        ("szDevice", wintypes.WCHAR * 32),
+    ]
+
+
+def _monitor_dpi(hmon) -> int:
+    try:
+        dx = wintypes.UINT()
+        dy = wintypes.UINT()
+        if ctypes.windll.shcore.GetDpiForMonitor(
+                hmon, 0, ctypes.byref(dx), ctypes.byref(dy)) == 0 and dx.value:
+            return int(dx.value)
+    except Exception:      # noqa: BLE001
+        pass
+    try:
+        return int(ctypes.windll.user32.GetDpiForSystem() or 96)
+    except Exception:      # noqa: BLE001
+        return 96
+
+
+def monitors() -> list[dict]:
+    """所有显示器的物理边界、工作区、DPI、缩放。"""
+    if sys.platform != "win32":
+        return [{"device": "", "primary": True, "bounds": (0, 0, 1920, 1040),
+                 "work": (0, 0, 1920, 1040), "dpi": 96, "scale": 1.0}]
+    user32 = ctypes.windll.user32
+    out: list[dict] = []
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC,
+                                   ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
+
+    def callback(hmon, _hdc, _rect, _data):
+        info = _MONITORINFOEXW()
+        info.cbSize = ctypes.sizeof(_MONITORINFOEXW)
+        try:
+            ok = user32.GetMonitorInfoW(hmon, ctypes.byref(info))
+        except Exception:      # noqa: BLE001
+            ok = False
+        if ok:
+            m = info.rcMonitor
+            w = info.rcWork
+            dpi = _monitor_dpi(hmon)
+            out.append({
+                "device": str(info.szDevice),
+                "primary": bool(info.dwFlags & 1),
+                "bounds": (int(m.left), int(m.top), int(m.right - m.left), int(m.bottom - m.top)),
+                "work": (int(w.left), int(w.top), int(w.right - w.left), int(w.bottom - w.top)),
+                "dpi": dpi,
+                "scale": max(1.0, dpi / 96.0),
+            })
+        return True
+
+    try:
+        user32.EnumDisplayMonitors(0, 0, enum_proc(callback), 0)
+    except Exception:      # noqa: BLE001
+        out = []
+    if not out:
+        out = [{"device": "", "primary": True, "bounds": (0, 0, 1280, 720),
+                "work": (0, 0, 1280, 680), "dpi": 96, "scale": 1.0}]
+    return out
+
+
+def _primary_monitor() -> dict:
+    mons = monitors()
+    for m in mons:
+        if m.get("primary"):
+            return m
+    return mons[0]
+
+
+def _monitor_at(mons: list[dict], x: int, y: int) -> dict:
+    for m in mons:
+        bx, by, bw, bh = m["bounds"]
+        if bx <= x < bx + bw and by <= y < by + bh:
+            return m
+    for m in mons:
+        if m.get("primary"):
+            return m
+    return mons[0]
+
+
+def _monitor_for_saved(saved: dict, mons: list[dict]) -> dict:
+    device = str(saved.get("monitor") or "").lower()
+    if device:
+        for m in mons:
+            if str(m.get("device") or "").lower() == device:
+                return m
+    # 保存的显示器已经不在：回主屏，位置由 _saved_rect 再夹到工作区
+    for m in mons:
+        if m.get("primary"):
+            return m
+    return mons[0]
+
+
+def _fit_size(monitor: dict, saved: dict | None = None) -> tuple[int, int]:
+    """按显示器工作区算窗口尺寸（DIP）：不超出工作区，也不让固定下限把窗口撑爆。"""
+    work_w, work_h = monitor["work"][2], monitor["work"][3]
+    scale = max(1.0, float(monitor.get("scale") or 1.0))
+    work_w_dip = work_w / scale
+    work_h_dip = work_h / scale
+    avail_w = max(320, int(work_w_dip - 24))
+    avail_h = max(240, int(work_h_dip - 48))
+    width = height = 0
+    if saved:
+        try:
+            width = int(saved.get("width") or 0)
+            height = int(saved.get("height") or 0)
+        except (TypeError, ValueError):
+            width = height = 0
+    if width <= 0 or height <= 0:
+        width = int(work_w_dip * 0.9)
+        height = int(work_h_dip * 0.86)
+    width = max(min(720, avail_w), min(1560, width, avail_w))
+    height = max(min(480, avail_h), min(1020, height, avail_h))
+    return int(width), int(height)
+
+
+def _saved_geometry(settings: dict) -> dict:
+    geo = (settings or {}).get("window_geometry")
+    if not isinstance(geo, dict):
+        return {}
+    try:
+        if int(geo.get("width") or 0) > 0 and int(geo.get("height") or 0) > 0:
+            return geo
+    except (TypeError, ValueError):
+        pass
+    return {}
+
+
+def _saved_rect(saved: dict, monitor: dict) -> tuple[int, int, int, int, int, int]:
+    """把保存的 DIP 几何换算到目标显示器工作区的物理像素。"""
+    width_dip, height_dip = _fit_size(monitor, saved)
+    scale = max(1.0, float(monitor.get("scale") or 1.0))
+    wx, wy, ww, wh = monitor["work"]
+    w_phys = min(int(round(width_dip * scale)), ww)
+    h_phys = min(int(round(height_dip * scale)), wh)
+    try:
+        x_dip = int(saved.get("x") or 0)
+        y_dip = int(saved.get("y") or 0)
+    except (TypeError, ValueError):
+        x_dip = y_dip = 0
+    x_phys = wx + int(round(x_dip * scale))
+    y_phys = wy + int(round(y_dip * scale))
+    x_phys = max(wx, min(x_phys, wx + ww - w_phys))
+    y_phys = max(wy, min(y_phys, wy + wh - h_phys))
+    return x_phys, y_phys, w_phys, h_phys, width_dip, height_dip
+
+
+def _own_window() -> int:
+    """当前进程的 WebView2 窗口（标题 + 窗口类 + 进程号过滤）。"""
+    if sys.platform != "win32":
+        return 0
+    user32 = ctypes.windll.user32
+    pid = os.getpid()
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    found: list[int] = []
+
+    def callback(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        n = user32.GetWindowTextLengthW(hwnd)
+        if not n:
+            return True
+        buf = ctypes.create_unicode_buffer(n + 1)
+        user32.GetWindowTextW(hwnd, buf, n + 1)
+        if buf.value.strip() != TITLE:
+            return True
+        cls = ctypes.create_unicode_buffer(128)
+        user32.GetClassNameW(hwnd, cls, 128)
+        proc_id = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(proc_id))
+        if proc_id.value == pid and cls.value.startswith("WindowsForms10"):
+            found.append(int(hwnd))
+        return True
+
+    try:
+        user32.EnumWindows(enum_proc(callback), 0)
+    except Exception:      # noqa: BLE001
+        return 0
+    return found[0] if found else 0
+
+
+def _window_rect(hwnd) -> tuple[int, int, int, int] | None:
+    try:
+        rect = wintypes.RECT()
+        if ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+            return int(rect.left), int(rect.top), int(rect.right - rect.left), int(rect.bottom - rect.top)
+    except Exception:      # noqa: BLE001
+        pass
+    return None
+
+
+def _place_window(rect: tuple[int, int, int, int]) -> None:
+    """按物理像素把窗口放到保存的位置（跨屏/混合 DPI 时比 DIP 参数更可靠）。"""
+    x, y, w, h = rect
+    user32 = ctypes.windll.user32
+    deadline = time.time() + 3.0
+    while time.time() < deadline:
+        hwnd = _own_window()
+        if hwnd:
+            for _ in range(4):
+                try:
+                    user32.SetWindowPos(hwnd, 0, x, y, w, h, 0x0004 | 0x0010)
+                except Exception:      # noqa: BLE001
+                    return
+                time.sleep(0.15)
+                current = _window_rect(hwnd)
+                if not current or not _own_window():
+                    return
+                if current == (x, y, w, h):
+                    return
+                hwnd = _own_window()
+                if not hwnd:
+                    return
+            return
+        time.sleep(0.05)
+
+
+def _track_geometry(stop, box: dict) -> None:
+    """轮询窗口的正常状态几何，窗口关闭后写进设置。"""
+    user32 = ctypes.windll.user32
+    while not stop.is_set():
+        try:
+            hwnd = _own_window()
+            if hwnd and not user32.IsIconic(hwnd) and not user32.IsZoomed(hwnd):
+                rect = _window_rect(hwnd)
+                if rect:
+                    cx = rect[0] + rect[2] // 2
+                    cy = rect[1] + rect[3] // 2
+                    mon = _monitor_at(monitors(), cx, cy)
+                    try:
+                        dpi = int(user32.GetDpiForWindow(hwnd) or 96)
+                    except Exception:      # noqa: BLE001
+                        dpi = int(mon.get("dpi") or 96)
+                    scale = max(1.0, dpi / 96.0)
+                    wx, wy = mon["work"][0], mon["work"][1]
+                    box["geometry"] = {
+                        "width": int(round(rect[2] / scale)),
+                        "height": int(round(rect[3] / scale)),
+                        "x": int(round((rect[0] - wx) / scale)),
+                        "y": int(round((rect[1] - wy) / scale)),
+                        "monitor": str(mon.get("device") or ""),
+                    }
+        except Exception:      # noqa: BLE001
+            pass
+        stop.wait(0.4)
 
 
 def window_size() -> tuple[int, int]:
-    """窗口尺寸（DIP）：大屏更宽，小屏不超出可用区域。"""
+    """默认窗口尺寸（DIP），按主屏工作区计算。"""
     try:
-        user32 = ctypes.windll.user32
-        sw = user32.GetSystemMetrics(0)
-        sh = user32.GetSystemMetrics(1)
+        return _fit_size(_primary_monitor(), None)
     except Exception:      # noqa: BLE001
-        return 1380, 900
-    scale = dpi_scale()
-    sw_dip = sw / scale
-    sh_dip = sh / scale
-    width = max(900, min(1560, int(sw_dip * 0.9)))
-    height = max(640, min(1020, int(sh_dip * 0.86)))
-    return width, height
+        return 1280, 860
 
 
 def app_windows() -> list:
@@ -240,26 +485,58 @@ def open_native(url: str, settings: dict) -> None:
     storage = cfg.DATA_DIR / "webview2"
     storage.mkdir(parents=True, exist_ok=True)
     icon = cfg.WEB_DIR / "icon.ico"
-    width, height = window_size()
-    # pywebview 按物理像素建窗，WebView2 又按显示器 DPI 设 DPR；
-    # 这里把 DIP 尺寸乘上缩放，页面才不会被放大到只露出左上角。
-    scale = dpi_scale()
-    user32 = ctypes.windll.user32
-    screen_w = user32.GetSystemMetrics(0)
-    screen_h = user32.GetSystemMetrics(1)
-    phys_w = min(int(width * scale), max(800, screen_w - 40))
-    phys_h = min(int(height * scale), max(600, screen_h - 80))
+
+    mons = monitors()
+    saved = _saved_geometry(settings)
+    if saved:
+        monitor = _monitor_for_saved(saved, mons)
+        target_rect = _saved_rect(saved, monitor)
+        width, height = target_rect[4], target_rect[5]
+    else:
+        monitor = _primary_monitor()
+        width, height = _fit_size(monitor, None)
+        scale = max(1.0, float(monitor.get("scale") or 1.0))
+        wx, wy, ww, wh = monitor["work"]
+        w_phys = min(int(round(width * scale)), ww)
+        h_phys = min(int(round(height * scale)), wh)
+        x_phys = wx + max(0, (ww - w_phys) // 2)
+        y_phys = wy + max(0, (wh - h_phys) // 2)
+        target_rect = (x_phys, y_phys, w_phys, h_phys, width, height)
+    min_size = (min(900, width), min(480, height))
     wv.create_window(
         TITLE, url,
-        width=phys_w, height=phys_h,
-        min_size=(int(900 * scale), int(600 * scale)),
+        width=width, height=height,
+        min_size=min_size,
         background_color="#f7f8fa",
     )
-    log(f"窗口模式：内置 WebView2（DPI {dpi_scale():.2f}，窗口 {phys_w}x{phys_h}）")
-    if icon.is_file():
-        wv.start(private_mode=False, storage_path=str(storage), icon=str(icon))
-    else:
-        wv.start(private_mode=False, storage_path=str(storage))
+    log(f"窗口模式：内置 WebView2（{monitor.get('device') or '主屏'}，"
+        f"缩放 {monitor.get('scale', 1.0):.2f}，尺寸 {width}x{height} DIP）")
+
+    stop = threading.Event()
+    box: dict = {}
+    tracker = threading.Thread(target=_track_geometry, args=(stop, box), daemon=True)
+    tracker.start()
+    func = None
+    if target_rect:
+        rect = target_rect[:4]
+        func = lambda: _place_window(rect)      # noqa: E731
+    try:
+        if icon.is_file():
+            wv.start(private_mode=False, storage_path=str(storage), icon=str(icon), func=func)
+        else:
+            wv.start(private_mode=False, storage_path=str(storage), func=func)
+    finally:
+        stop.set()
+        tracker.join(timeout=1.0)
+        geo = box.get("geometry")
+        if geo:
+            try:
+                current = cfg.load()
+                if current.get("window_geometry") != geo:
+                    current["window_geometry"] = geo
+                    cfg.save(current)
+            except Exception:      # noqa: BLE001
+                pass
 
 
 def open_window(url: str, settings: dict) -> str:
