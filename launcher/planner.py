@@ -162,6 +162,10 @@ def plan(settings: dict, model_path: str, overrides: dict | None = None) -> dict
     info = packinfo.load(model_path)
     if not info.get("ok"):
         return {"ok": False, "error": info.get("error", "读不到模型文件")}
+    if not info.get("experts_gib") or not (info.get("arch") or {}).get("experts"):
+        # 稠密模型（如 Muse Glimmer）没有专家池；当前估算器按 MoE 分专家计算，
+        # 不能拿 0 个专家去参与除法/显存分配。交给引擎自己的 --gpu-plan。
+        return {"ok": False, "error": "启动器占用预估暂不支持这个模型架构；请用引擎的 basalt --gpu-plan 查看显存占用"}
 
     o = overrides or {}
 

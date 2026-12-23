@@ -1161,6 +1161,7 @@
     const data = await api("/api/plan?" + query.toString());
     if (!data.ok) { toast(data.error || "规划失败", true); return; }
     if (!data.plan.ok) {
+      store.plan = null;
       $("#plan-summary").textContent = data.plan.error || "读不到模型文件";
       return;
     }
