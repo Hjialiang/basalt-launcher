@@ -218,7 +218,7 @@ def _saved_rect(saved: dict, monitor: dict) -> tuple[int, int, int, int, int, in
     return x_phys, y_phys, w_phys, h_phys, width_dip, height_dip
 
 
-def _own_window() -> int:
+def _own_window(include_hidden: bool = False) -> int:
     """当前进程的 WebView2 窗口（标题 + 窗口类 + 进程号过滤）。"""
     if sys.platform != "win32":
         return 0
@@ -228,7 +228,7 @@ def _own_window() -> int:
     found: list[int] = []
 
     def callback(hwnd, _lparam):
-        if not user32.IsWindowVisible(hwnd):
+        if not include_hidden and not user32.IsWindowVisible(hwnd):
             return True
         n = user32.GetWindowTextLengthW(hwnd)
         if not n:
@@ -326,7 +326,7 @@ def window_size() -> tuple[int, int]:
         return 1280, 860
 
 
-def app_windows() -> list:
+def app_windows(include_hidden: bool = False) -> list:
     """当前屏幕上标题为「Basalt 启动器」的窗口列表。"""
     if sys.platform != "win32":
         return []
@@ -335,7 +335,7 @@ def app_windows() -> list:
     enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
     def callback(hwnd, _lparam):
-        if not user32.IsWindowVisible(hwnd):
+        if not include_hidden and not user32.IsWindowVisible(hwnd):
             return True
         length = user32.GetWindowTextLengthW(hwnd)
         if length:
@@ -358,6 +358,8 @@ def focus_window(hwnd) -> bool:
     try:
         user32 = ctypes.windll.user32
         user32.ShowWindow(hwnd, 9)          # SW_RESTORE
+        if not user32.IsWindowVisible(hwnd):
+            user32.ShowWindow(hwnd, 5)      # SW_SHOW (a window hidden by pywebview)
         if not user32.SetForegroundWindow(hwnd):
             try:
                 user32.SwitchToThisWindow(hwnd, True)
@@ -474,7 +476,7 @@ def open_edge(url: str, settings: dict) -> str:
     return open_browser(url)
 
 
-def open_native(url: str, settings: dict) -> None:
+def open_native(url: str, settings: dict, start_in_tray: bool = False) -> None:
     """WebView2 原生窗口；阻塞到窗口关闭。"""
     import webview as wv
 
@@ -508,6 +510,7 @@ def open_native(url: str, settings: dict) -> None:
         TITLE, url,
         width=width, height=height,
         min_size=min_size,
+        hidden=bool(start_in_tray),
         background_color="#f7f8fa",
     )
     log(f"窗口模式：内置 WebView2（{monitor.get('device') or '主屏'}，"
@@ -518,14 +521,12 @@ def open_native(url: str, settings: dict) -> None:
     tray = None
 
     def _window_handle() -> int:
-        hwnd = _own_window()
+        hwnd = _own_window(include_hidden=True)
         if hwnd:
             closing_state["hwnd"] = hwnd
         return hwnd
 
     def _restore_from_tray() -> None:
-        if tray is not None:
-            tray.hide()
         hwnd = closing_state.get("hwnd") or _window_handle()
         if hwnd:
             u32 = ctypes.windll.user32
@@ -611,14 +612,36 @@ def open_native(url: str, settings: dict) -> None:
     except Exception as exc:      # noqa: BLE001
         log(f"注册窗口关闭事件失败：{exc}")
 
+    pending_show = False
+    if start_in_tray:
+        try:
+            t = _ensure_tray()
+            if t.show():
+                log("开机自启：窗口已放到系统托盘")
+            else:
+                pending_show = True
+                log("系统托盘图标创建失败，改为显示窗口")
+        except Exception as exc:      # noqa: BLE001
+            pending_show = True
+            log(f"系统托盘初始化失败：{exc}，改为显示窗口")
+
     stop = threading.Event()
     box: dict = {}
     tracker = threading.Thread(target=_track_geometry, args=(stop, box), daemon=True)
     tracker.start()
-    func = None
-    if target_rect:
-        rect = target_rect[:4]
-        func = lambda: _place_window(rect)      # noqa: E731
+    def _after_start():
+        if target_rect:
+            _place_window(target_rect[:4])
+        hwnd = _own_window(include_hidden=True)
+        if hwnd:
+            closing_state["hwnd"] = hwnd
+        if pending_show:
+            try:
+                window.show()
+            except Exception as exc:      # noqa: BLE001
+                log(f"显示窗口失败：{exc}")
+
+    func = _after_start
     try:
         if icon.is_file():
             wv.start(private_mode=False, storage_path=str(storage), icon=str(icon), func=func)
@@ -668,3 +691,18 @@ def open_window(url: str, settings: dict) -> str:
             log(f"内置窗口不可用（{why}），改用 Edge 应用窗口")
 
     return open_edge(url, settings)
+
+
+def open_tray(url: str, settings: dict) -> str:
+    """开机自启：创建 WebView2 窗口但隐藏，同时显示系统托盘图标。"""
+    ok, why = native_available()
+    if ok:
+        try:
+            open_native(url, settings, start_in_tray=True)
+            return "webview"
+        except Exception as exc:      # noqa: BLE001
+            log(f"内置托盘窗口启动失败：{exc}")
+    else:
+        log(f"内置窗口不可用（{why}）")
+    log("系统托盘窗口不可用，开机自启改为后台服务")
+    return "none"

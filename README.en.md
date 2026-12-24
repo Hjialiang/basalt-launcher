@@ -99,7 +99,7 @@ Network throughput, CPU frequency and disk I/O rates come from the psutil bundle
 - **Self-check**: engine directory, Python, model folders, GPU, CUDA, port, autostart, LAN, API reachability
 - **One-click repair**: Python / CUDA fixes with a progress bar and the current step
 - **Window mode**: built-in WebView2 / Edge app window / default browser tab / do not open
-- **Autostart and auto-run**: start in the background at login, optionally load a model
+- **Autostart and auto-run**: start in the system tray at login (no main window; click the tray icon to open it), optionally load a model
 - **Close behaviour**: ask / exit and stop the engine (release all resources) / minimize to system tray when closing the window; optionally remember the choice; Edge/browser modes keep the window heartbeat timeout
 - **Appearance**: light / dark / system
 - **Language**: Simplified Chinese / Traditional Chinese / English / Japanese

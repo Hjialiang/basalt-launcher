@@ -72,7 +72,7 @@ def running_port(settings: dict) -> int:
 
 def show_existing_window(port: int, settings: dict) -> None:
     """已有实例在跑、但还没有窗口（例如 --autostart）：按配置把界面打开。"""
-    windows = winmod.app_windows()
+    windows = winmod.app_windows(include_hidden=True)
     if windows:
         winmod.focus_window(windows[0])
         return
@@ -103,13 +103,12 @@ def main(argv=None) -> int:
     parser.add_argument("--port", type=int, default=0, help="界面服务端口（默认取设置）")
     parser.add_argument("--no-window", action="store_true", help="只起服务，不打开窗口（调试/远程用）")
     parser.add_argument("--autostart", action="store_true",
-                        help="开机自启模式：后台运行，不开窗口，也不因缺少界面心跳而退出")
+                        help="开机自启模式：窗口隐藏到系统托盘，不因缺少界面心跳而退出")
     parser.add_argument("--keep-alive", action="store_true", help="没有窗口心跳也不退出")
     parser.add_argument("--open-only", action="store_true", help="只打开已有实例的窗口")
     args = parser.parse_args(argv)
 
     if args.autostart:
-        args.no_window = True
         args.keep_alive = True
 
     winmod.enable_dpi_awareness()
@@ -164,7 +163,11 @@ def main(argv=None) -> int:
 
     window_kind = "none"
     try:
-        if not args.no_window:
+        if args.autostart:
+            window_kind = winmod.open_tray(url, settings)
+            if window_kind == "webview":
+                log("窗口已关闭")
+        elif not args.no_window:
             try:
                 window_kind = winmod.open_window(url, settings)
             except Exception as exc:      # noqa: BLE001

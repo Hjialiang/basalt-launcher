@@ -24,12 +24,13 @@ def pythonw_for(settings: dict) -> str:
 
 
 def command(settings: dict) -> str:
-    """注册表里写的命令行：开机自启默认后台运行，不弹窗口。"""
+    """注册表里写的命令行：开机自启默认最小化到系统托盘。"""
     if cfg.FROZEN:
         parts = [f'"{sys.executable}"']
     else:
         parts = [f'"{pythonw_for(settings)}"', f'"{APP_PY}"']
     if settings.get("autostart_hidden", True):
+        # --autostart 现在启动隐藏的 WebView2 窗口 + 系统托盘图标（不是纯后台进程）
         parts.append("--autostart")
     return " ".join(parts)
 
