@@ -10,7 +10,7 @@
 #   4. 提交到 https://github.com/microsoft/winget-pkgs（fork + PR）
 ManifestVersion: 1.10.0
 PackageIdentifier: Hjialiang.BasaltLauncher
-PackageVersion: 0.3.4
+PackageVersion: 0.3.11
 PackageLocale: zh-CN
 Publisher: Hjialiang
 PublisherUrl: https://github.com/Hjialiang
@@ -34,6 +34,6 @@ Installers:
     NestedInstallerFiles:
       - RelativeFilePath: BasaltLauncher\BasaltLauncher.exe
         PortableCommandAlias: basalt-launcher
-    InstallerUrl: https://github.com/Hjialiang/basalt-launcher/releases/download/v0.3.4/BasaltLauncher-v0.3.4-windows-x64.zip
-    InstallerSha256: ff4e65613cfc91d2acf00ffc91b0f9b927cafd0747a6d714657b05a2eea97be0
+    InstallerUrl: https://github.com/Hjialiang/basalt-launcher/releases/download/v0.3.11/BasaltLauncher-v0.3.11-windows-x64.zip
+    InstallerSha256: 84fcce7a6cd6fec300b2a5495ea4d9a5ca19f9371e587f4af905573e8a94e0a4
 ManifestType: singleton
