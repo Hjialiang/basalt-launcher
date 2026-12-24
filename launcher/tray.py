@@ -356,22 +356,14 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
         return None, False
     en = str(language or "").lower().startswith("en")
     if en:
-        title = "Close Basalt Launcher?"
-        instruction = "What should happen when the window is closed?"
-        content = (
-            "Exit and stop engine: exit the launcher, stop the engine it started and release the model's VRAM/RAM.\n\n"
-            "Minimize to tray: hide the window; the launcher and engine keep running so you can reopen from the tray icon."
-        )
+        title = "Basalt Launcher · Close window"
+        instruction = "When closing the window:"
         b_exit = "Exit and stop engine (release resources)"
         b_tray = "Minimize to system tray"
         verification = "Don't ask again (remember my choice)"
     else:
-        title = "关闭 Basalt 启动器？"
-        instruction = "请选择关闭窗口后的行为："
-        content = (
-            "退出并停止引擎：退出启动器，同时停止由启动器启动的引擎，释放大模型占用的显存和内存。\n\n"
-            "最小化到系统托盘：隐藏窗口，启动器和引擎继续在后台运行，可从托盘图标重新打开窗口。"
-        )
+        title = "Basalt 启动器 · 关闭窗口"
+        instruction = "关闭窗口时："
         b_exit = "退出并停止引擎（释放所有资源）"
         b_tray = "最小化到系统托盘"
         verification = "下次不再提醒（记住我的选择）"
@@ -388,9 +380,9 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
             return int(round(n * scale))
 
         try:
-            from System.Drawing import ContentAlignment, FontStyle, SystemFonts
+            from System.Drawing import FontStyle, SystemFonts
         except Exception:      # noqa: BLE001
-            ContentAlignment = FontStyle = SystemFonts = None
+            FontStyle = SystemFonts = None
 
         form = WF.Form()
         form.Text = title
@@ -400,7 +392,7 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
         form.MinimizeBox = False
         form.ShowInTaskbar = False
         form.TopMost = True
-        form.ClientSize = wf.Size(_px(640), _px(300))
+        form.ClientSize = wf.Size(_px(560), _px(136))
         try:
             if SystemFonts is not None:
                 form.Font = SystemFonts.MessageBoxFont
@@ -412,7 +404,7 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
             lab.Text = text
             lab.AutoSize = False
             lab.Location = wf.Point(_px(20), _px(y))
-            lab.Size = wf.Size(_px(600), _px(h))
+            lab.Size = wf.Size(_px(520), _px(h))
             if bold:
                 try:
                     if FontStyle is not None:
@@ -422,27 +414,24 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
             form.Controls.Add(lab)
             return lab
 
-        label(instruction, 16, 28, True)
-        body = label(content, 50, 112)
-        if ContentAlignment is not None:
-            body.TextAlign = ContentAlignment.MiddleLeft
+        label(instruction, 12, 24, True)
         remember = WF.CheckBox()
         remember.Text = verification
         remember.AutoSize = True
-        remember.Location = wf.Point(_px(20), _px(172))
+        remember.Location = wf.Point(_px(20), _px(44))
         form.Controls.Add(remember)
         btn_exit = WF.Button()
         btn_exit.Text = b_exit
         btn_exit.AutoSize = False
-        btn_exit.Size = wf.Size(_px(300), _px(38))
-        btn_exit.Location = wf.Point(_px(20), _px(236))
+        btn_exit.Size = wf.Size(_px(260), _px(34))
+        btn_exit.Location = wf.Point(_px(20), _px(82))
         btn_exit.DialogResult = WF.DialogResult.Yes
         form.Controls.Add(btn_exit)
         btn_tray = WF.Button()
         btn_tray.Text = b_tray
         btn_tray.AutoSize = False
-        btn_tray.Size = wf.Size(_px(280), _px(38))
-        btn_tray.Location = wf.Point(_px(340), _px(236))
+        btn_tray.Size = wf.Size(_px(240), _px(34))
+        btn_tray.Location = wf.Point(_px(300), _px(82))
         btn_tray.DialogResult = WF.DialogResult.No
         form.Controls.Add(btn_tray)
         form.AcceptButton = btn_tray
