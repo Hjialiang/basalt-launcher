@@ -33,6 +33,7 @@ from . import auth as login
 from . import autostart
 
 HEARTBEAT = {"t": time.time(), "seen": False}
+QUIT = threading.Event()
 _MACHINE_CACHE = {"t": 0.0, "data": None}
 _VERSION_CACHE = {"t": 0.0, "value": "", "key": ""}
 _MODEL_CACHE: dict = {}
@@ -1002,6 +1003,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/shutdown":
             self._json({"ok": True})
             threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start()
+            return
+
+        if path == "/api/launcher/quit":
+            # Graceful exit request for the background owner instance.  The main
+            # loop sees QUIT and runs its finally block, which stops the engine.
+            if self._remote():
+                self._json({"ok": False, "error": "仅本机可以退出启动器"}, 403)
+                return
+            self._json({"ok": True})
+            threading.Thread(target=lambda: (time.sleep(0.25), QUIT.set()), daemon=True).start()
             return
 
         self.send_error(404, "unknown api")

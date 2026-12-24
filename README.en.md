@@ -100,7 +100,7 @@ Network throughput, CPU frequency and disk I/O rates come from the psutil bundle
 - **One-click repair**: Python / CUDA fixes with a progress bar and the current step
 - **Window mode**: built-in WebView2 / Edge app window / default browser tab / do not open
 - **Autostart and auto-run**: start in the background at login, optionally load a model
-- **Close behaviour**: stop the engine on exit, window heartbeat timeout
+- **Close behaviour**: ask / exit and stop the engine (release all resources) / minimize to system tray when closing the window; optionally remember the choice; Edge/browser modes keep the window heartbeat timeout
 - **Appearance**: light / dark / system
 - **Language**: Simplified Chinese / Traditional Chinese / English / Japanese
 - **Login and LAN**: access code, username/password, failure lockout, unlock
@@ -110,7 +110,7 @@ Network throughput, CPU frequency and disk I/O rates come from the psutil bundle
 
 | Mode | Description |
 | --- | --- |
-| Built-in (default) | Native WebView2 window: no browser UI, extensions or first-run prompts; closing it exits the app |
+| Built-in (default) | Native WebView2 window: no browser UI, extensions or first-run prompts; on close choose exit and stop the engine, or minimize to the system tray |
 | Edge app window | Fallback; own profile, keeps your browsing history clean |
 | Default browser tab | Lightest: no extra process, reuses your running browser |
 | Do not open | Server only, for remote or headless use |
@@ -121,7 +121,7 @@ Fallback chain:
 WebView2 window → Edge app window → default browser
 ```
 
-Closing the window exits the launcher (and stops the engine according to the close setting). Launching again focuses the existing window instead of starting a second server.
+Clicking the X of the WebView2 window follows the close behaviour: ask every time (default; the prompt has a "Don't ask again" checkbox), exit the launcher and stop the engine it started while releasing the model's VRAM/RAM, or minimize to the system tray. From the tray icon you can reopen the window; right-click the tray icon to exit and stop the engine. The exit option also closes a background autostart instance so the engine and model resources are fully released. Edge/browser modes still exit on window heartbeat timeout and stop the engine. Launching again focuses the existing window instead of starting a second server.
 
 ![Settings · window](docs/settings-window-en.png)
 

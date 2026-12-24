@@ -666,11 +666,19 @@
         <div class="card">
           <div class="card-head"><span>启动器关闭行为</span><span class="hint">改动即时保存</span></div>
           <div class="form">
-            <label class="check"><input type="checkbox" id="st-stop-exit"><span>关闭启动器时停止引擎</span></label>
+            <label class="field">
+              <span>关闭窗口时</span>
+              <select id="st-close-action">
+                <option value="ask">每次询问（默认）</option>
+                <option value="exit">退出启动器并停止引擎（释放所有资源）</option>
+                <option value="tray">最小化到系统托盘（后台继续运行）</option>
+              </select>
+              <span class="field-note">点击 WebView2 窗口的 X 时生效；选「每次询问」会弹出提示，并可通过「下次不再提醒」记住选择。退出选项会停止由启动器启动的引擎并关闭大模型，释放显存和内存。</span>
+            </label>
             <label class="field">
               <span>窗口心跳超时（秒，0 = 不自动退出）</span>
               <input type="number" id="st-watchdog" min="0">
-              <span class="field-note">界面窗口关掉后，超过这个时间没收到心跳，启动器就退出；设 0 则一直在后台守着引擎，之后双击快捷方式还能打开界面。</span>
+              <span class="field-note">仅 Edge/浏览器窗口模式使用：窗口关掉后超过这个时间没收到心跳，启动器就退出。WebView2 内置窗口请使用上面的关闭行为。</span>
             </label>
           </div>
           <div class="form-actions">
@@ -827,8 +835,8 @@
     </div>
   </div>
 
-<script src="i18n.js?v=0.3.5"></script>
-<script src="app.js?v=0.3.5"></script>
+<script src="i18n.js?v=0.3.6"></script>
+<script src="app.js?v=0.3.6"></script>
 
   </body>
 </html>

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from ctypes import wintypes
 from pathlib import Path
@@ -503,7 +504,7 @@ def open_native(url: str, settings: dict) -> None:
         y_phys = wy + max(0, (wh - h_phys) // 2)
         target_rect = (x_phys, y_phys, w_phys, h_phys, width, height)
     min_size = (min(900, width), min(480, height))
-    wv.create_window(
+    window = wv.create_window(
         TITLE, url,
         width=width, height=height,
         min_size=min_size,
@@ -511,6 +512,103 @@ def open_native(url: str, settings: dict) -> None:
     )
     log(f"窗口模式：内置 WebView2（{monitor.get('device') or '主屏'}，"
         f"缩放 {monitor.get('scale', 1.0):.2f}，尺寸 {width}x{height} DIP）")
+
+    # ---------- 关闭窗口：询问 / 退出并停止引擎 / 最小化到托盘 ----------
+    closing_state = {"exiting": False, "hwnd": 0}
+    tray = None
+
+    def _window_handle() -> int:
+        hwnd = _own_window()
+        if hwnd:
+            closing_state["hwnd"] = hwnd
+        return hwnd
+
+    def _restore_from_tray() -> None:
+        if tray is not None:
+            tray.hide()
+        hwnd = closing_state.get("hwnd") or _window_handle()
+        if hwnd:
+            u32 = ctypes.windll.user32
+            u32.ShowWindow(hwnd, 9)       # SW_RESTORE
+            u32.ShowWindow(hwnd, 5)       # SW_SHOW
+            u32.SetForegroundWindow(hwnd)
+        try:
+            window.show()
+        except Exception as exc:      # noqa: BLE001
+            log(f"从托盘恢复窗口失败：{exc}")
+
+    def _exit_from_tray() -> None:
+        closing_state["exiting"] = True
+        if tray is not None:
+            tray.hide()
+        _request_launcher_quit()
+        try:
+            window.destroy()
+        except Exception as exc:      # noqa: BLE001
+            log(f"从托盘退出失败：{exc}")
+
+    def _ensure_tray():
+        nonlocal tray
+        if tray is None:
+            from . import tray as tray_mod
+            tray = tray_mod.TrayIcon(icon, on_open=_restore_from_tray, on_exit=_exit_from_tray,
+                                     language=tray_mod.language_for(settings), log=log)
+        return tray
+
+    def _request_launcher_quit() -> None:
+        """让拥有 HTTP 服务/引擎的实例（可能是 --autostart 进程）优雅退出。"""
+        try:
+            req = urllib.request.Request(
+                url.rstrip("/") + "/api/launcher/quit", data=b"{}",
+                headers={"Content-Type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                resp.read()
+        except Exception as exc:      # noqa: BLE001
+            log(f"通知启动器退出失败：{exc}")
+
+    def _on_closing():
+        if closing_state["exiting"]:
+            return True
+        try:
+            current = cfg.load()
+        except Exception:      # noqa: BLE001
+            current = settings
+        action = str(current.get("window_close_action") or "ask").strip().lower()
+        if action not in ("ask", "exit", "tray"):
+            action = "ask"
+        if action == "ask":
+            from . import tray as tray_mod
+            choice, remember = tray_mod.ask_close_action(_window_handle(), tray_mod.language_for(current), log=log)
+            if choice not in ("exit", "tray"):
+                return False
+            if remember:
+                try:
+                    current["window_close_action"] = choice
+                    cfg.save(current)
+                    log("关闭窗口行为已记住：" + ("退出并停止引擎" if choice == "exit" else "最小化到托盘"))
+                except Exception as exc:      # noqa: BLE001
+                    log(f"保存关闭窗口行为失败：{exc}")
+            action = choice
+        if action == "tray":
+            try:
+                t = _ensure_tray()
+                if t.show():
+                    hwnd = _window_handle()
+                    if hwnd:
+                        ctypes.windll.user32.ShowWindow(hwnd, 0)      # SW_HIDE
+                    log("窗口已最小化到系统托盘")
+                    return False
+            except Exception as exc:      # noqa: BLE001
+                log(f"最小化到托盘失败：{exc}")
+            log("系统托盘不可用，改为直接退出")
+        closing_state["exiting"] = True
+        _request_launcher_quit()
+        return True
+
+    try:
+        window.events.closing += _on_closing
+    except Exception as exc:      # noqa: BLE001
+        log(f"注册窗口关闭事件失败：{exc}")
 
     stop = threading.Event()
     box: dict = {}
@@ -526,6 +624,8 @@ def open_native(url: str, settings: dict) -> None:
         else:
             wv.start(private_mode=False, storage_path=str(storage), func=func)
     finally:
+        if tray is not None:
+            tray.stop()
         stop.set()
         tracker.join(timeout=1.0)
         geo = box.get("geometry")

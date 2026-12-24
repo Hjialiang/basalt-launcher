@@ -184,6 +184,9 @@ def main(argv=None) -> int:
                 watchdog = max(watchdog, 120)
             started = time.time()
             while True:
+                if api.QUIT.is_set():
+                    log("收到退出请求，关闭启动器")
+                    break
                 time.sleep(1.0)
                 if keep_alive_mode or watchdog <= 0:
                     continue
@@ -206,17 +209,14 @@ def main(argv=None) -> int:
     except KeyboardInterrupt:
         log("收到 Ctrl+C")
     finally:
-        # 退出时重新读一次设置：用户可能在界面上改过「关闭启动器时停止引擎」
+        # 退出路径（关闭窗口、托盘菜单退出、Ctrl+C、窗口看门狗）都释放启动器打开的引擎。
         try:
             current = cfg.load()
         except Exception:      # noqa: BLE001
             current = settings
         if eng.manager.running():
-            if current.get("stop_engine_on_exit", True):
-                log("退出：停止引擎")
-                eng.manager.stop(current)
-            else:
-                log("退出：保留引擎继续运行（引擎仍在提供 API）")
+            log("退出：停止引擎并释放大模型资源")
+            eng.manager.stop(current)
     log("已退出")
     return 0
 

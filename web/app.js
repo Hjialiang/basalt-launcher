@@ -2036,7 +2036,8 @@
         : t("未检测到 WebView2，将回退 Edge");
     }).catch(() => {});
     $("#st-watchdog").value = s.watchdog_seconds ?? 45;
-    $("#st-stop-exit").checked = s.stop_engine_on_exit !== false;
+    const closeSelect = $("#st-close-action");
+    if (closeSelect) closeSelect.value = s.window_close_action || "ask";
     $("#st-autostart").checked = !!s.autostart;
     $("#st-autostart-hidden").checked = s.autostart_hidden !== false;
     $("#st-autostart-hidden").disabled = !s.autostart;
@@ -2152,7 +2153,7 @@
     const settings = {
       engine_dir: $("#st-engine").value.trim(),
       window_mode: $("#st-window-mode") ? $("#st-window-mode").value : (store.settings || {}).window_mode || "webview",
-      stop_engine_on_exit: $("#st-stop-exit").checked,
+      window_close_action: $("#st-close-action") ? $("#st-close-action").value : ((store.settings || {}).window_close_action || "ask"),
       watchdog_seconds: Number($("#st-watchdog").value) || 0,
       models_dirs: store.settings.models_dirs || [],
       autostart: $("#st-autostart").checked,
@@ -2698,7 +2699,7 @@
     // 设置
     // 设置项改动即保存（500ms 防抖），成功给提示
     ["#st-engine", "#st-watchdog", "#st-autostart", "#st-autostart-hidden",
-     "#st-stop-exit", "#st-auto-model"].forEach((sel) => on(sel, "change", scheduleSettingsSave));
+     "#st-close-action", "#st-auto-model"].forEach((sel) => on(sel, "change", scheduleSettingsSave));
     on("#st-window-mode", "change", scheduleSettingsSave);
     on("#st-model-source", "change", saveSource);
     on("#st-ms-token", "change", saveSource);
