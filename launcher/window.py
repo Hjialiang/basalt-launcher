@@ -578,7 +578,8 @@ def open_native(url: str, settings: dict) -> None:
             action = "ask"
         if action == "ask":
             from . import tray as tray_mod
-            choice, remember = tray_mod.ask_close_action(_window_handle(), tray_mod.language_for(current), log=log)
+            choice, remember = tray_mod.ask_close_action(_window_handle(), tray_mod.language_for(current),
+                                                         log=log, icon_path=icon, theme=current.get("theme"))
             if choice not in ("exit", "tray"):
                 return False
             if remember:

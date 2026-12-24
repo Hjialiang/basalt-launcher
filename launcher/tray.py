@@ -342,8 +342,9 @@ def language_for(settings: dict) -> str:
     return loc if loc and loc != "auto" else "zh-CN"
 
 
-def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | None, bool]:
-    """Use the already-loaded WinForms runtime (via pywebview) for a dialog with a checkbox."""
+def _winforms_close_action(language: str = "zh-CN", log=None, icon_path=None,
+                           theme: str | None = None) -> tuple[str | None, bool]:
+    """Use the already-loaded WinForms runtime (via pywebview) for a compact styled dialog."""
     try:
         from webview.platforms import winforms as wf
         WF = wf.WinForms
@@ -358,15 +359,17 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
     if en:
         title = "Basalt Launcher · Close window"
         instruction = "When closing the window:"
-        b_exit = "Exit and stop engine (release resources)"
-        b_tray = "Minimize to system tray"
-        verification = "Don't ask again (remember my choice)"
+        brand = "Basalt Launcher"
+        b_exit = "Exit and stop engine"
+        b_tray = "Minimize to tray"
+        verification = "Don't ask again"
     else:
         title = "Basalt 启动器 · 关闭窗口"
-        instruction = "关闭窗口时："
-        b_exit = "退出并停止引擎（释放所有资源）"
+        instruction = "关闭窗口时"
+        brand = "Basalt 启动器"
+        b_exit = "退出并停止引擎"
         b_tray = "最小化到系统托盘"
-        verification = "下次不再提醒（记住我的选择）"
+        verification = "下次不再提醒"
     try:
         scale = 1.0
         try:
@@ -380,59 +383,159 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
             return int(round(n * scale))
 
         try:
-            from System.Drawing import FontStyle, SystemFonts
+            from System.Drawing import Color, ContentAlignment, Font, FontStyle, Icon, SystemFonts
         except Exception:      # noqa: BLE001
-            FontStyle = SystemFonts = None
+            Color = ContentAlignment = Font = FontStyle = Icon = SystemFonts = None
+
+        def col(rgb):
+            if Color is None:
+                return None
+            try:
+                return Color.FromArgb(*rgb)
+            except Exception:      # noqa: BLE001
+                return None
+
+        def font(size, bold=False):
+            try:
+                if Font is not None and FontStyle is not None:
+                    style = FontStyle.Bold if bold else FontStyle.Regular
+                    return Font("Microsoft YaHei UI", float(size), style)
+            except Exception:      # noqa: BLE001
+                pass
+            try:
+                if Font is not None and FontStyle is not None and form.Font is not None:
+                    style = FontStyle.Bold if bold else FontStyle.Regular
+                    return wf.Font(form.Font, style)
+            except Exception:      # noqa: BLE001
+                pass
+            return None
+
+        theme_name = str(theme or "").strip().lower()
+        if theme_name in ("dark", "night"):
+            dark = True
+        elif theme_name == "light":
+            dark = False
+        else:
+            dark = False
+            try:
+                import winreg
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                    r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+                    value, _typ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+                    dark = int(value) == 0
+            except Exception:      # noqa: BLE001
+                dark = False
+        if dark:
+            bg = col((24, 26, 32)) or wf.Color.Black
+            ink = col((241, 245, 249)) or wf.Color.White
+            muted = col((148, 163, 184)) or wf.Color.LightGray
+            accent = col((59, 130, 246)) or wf.Color.RoyalBlue
+            border = col((71, 85, 105)) or wf.Color.DimGray
+            secondary_bg = col((31, 41, 55)) or wf.Color.Black
+            hover_bg = col((51, 65, 85)) or wf.Color.DimGray
+            pressed_bg = col((30, 41, 59)) or wf.Color.Black
+        else:
+            bg = col((247, 248, 250)) or wf.Color.White
+            ink = col((15, 23, 42)) or wf.Color.Black
+            muted = col((100, 116, 139)) or wf.Color.Gray
+            accent = col((37, 99, 235)) or wf.Color.RoyalBlue
+            border = col((203, 213, 225)) or wf.Color.LightGray
+            secondary_bg = wf.Color.White
+            hover_bg = col((241, 245, 249)) or wf.Color.WhiteSmoke
+            pressed_bg = col((226, 232, 240)) or wf.Color.LightGray
 
         form = WF.Form()
         form.Text = title
+        form.BackColor = bg
         form.FormBorderStyle = WF.FormBorderStyle.FixedDialog
         form.StartPosition = WF.FormStartPosition.CenterScreen
         form.MaximizeBox = False
         form.MinimizeBox = False
         form.ShowInTaskbar = False
         form.TopMost = True
-        form.ClientSize = wf.Size(_px(560), _px(136))
+        form.ClientSize = wf.Size(_px(480), _px(158))
         try:
             if SystemFonts is not None:
                 form.Font = SystemFonts.MessageBoxFont
         except Exception:      # noqa: BLE001
             pass
 
-        def label(text: str, y: int, h: int, bold: bool = False):
-            lab = WF.Label()
-            lab.Text = text
-            lab.AutoSize = False
-            lab.Location = wf.Point(_px(20), _px(y))
-            lab.Size = wf.Size(_px(520), _px(h))
-            if bold:
-                try:
-                    if FontStyle is not None:
-                        lab.Font = wf.Font(form.Font, FontStyle.Bold)
-                except Exception:      # noqa: BLE001
-                    pass
-            form.Controls.Add(lab)
-            return lab
+        x_text = 34
+        accent_bar = WF.Panel()
+        accent_bar.Size = wf.Size(_px(4), _px(28))
+        accent_bar.Location = wf.Point(_px(20), _px(14))
+        accent_bar.BackColor = accent
+        form.Controls.Add(accent_bar)
 
-        label(instruction, 12, 24, True)
+        title_lab = WF.Label()
+        title_lab.Text = instruction
+        title_lab.AutoSize = False
+        title_lab.Location = wf.Point(_px(x_text), _px(12))
+        title_lab.Size = wf.Size(_px(480 - x_text - 20), _px(26))
+        title_lab.ForeColor = ink
+        title_lab.BackColor = bg
+        title_lab.TextAlign = ContentAlignment.MiddleLeft if ContentAlignment is not None else title_lab.TextAlign
+        f = font(12, True)
+        if f is not None:
+            title_lab.Font = f
+        form.Controls.Add(title_lab)
+
+        brand_lab = WF.Label()
+        brand_lab.Text = brand
+        brand_lab.AutoSize = False
+        brand_lab.Location = wf.Point(_px(x_text), _px(39))
+        brand_lab.Size = wf.Size(_px(480 - x_text - 20), _px(18))
+        brand_lab.ForeColor = muted
+        brand_lab.BackColor = bg
+        f = font(9)
+        if f is not None:
+            brand_lab.Font = f
+        form.Controls.Add(brand_lab)
+
         remember = WF.CheckBox()
         remember.Text = verification
         remember.AutoSize = True
-        remember.Location = wf.Point(_px(20), _px(44))
+        remember.Location = wf.Point(_px(20), _px(68))
+        remember.ForeColor = muted
+        remember.BackColor = bg
+        f = font(9)
+        if f is not None:
+            remember.Font = f
         form.Controls.Add(remember)
+
         btn_exit = WF.Button()
         btn_exit.Text = b_exit
         btn_exit.AutoSize = False
-        btn_exit.Size = wf.Size(_px(260), _px(34))
-        btn_exit.Location = wf.Point(_px(20), _px(82))
+        btn_exit.Size = wf.Size(_px(215), _px(38))
+        btn_exit.Location = wf.Point(_px(20), _px(104))
+        btn_exit.FlatStyle = WF.FlatStyle.Flat
+        btn_exit.BackColor = secondary_bg
+        btn_exit.ForeColor = ink
+        btn_exit.FlatAppearance.BorderColor = border
+        btn_exit.FlatAppearance.BorderSize = 1
+        btn_exit.FlatAppearance.MouseOverBackColor = hover_bg
+        btn_exit.FlatAppearance.MouseDownBackColor = pressed_bg
         btn_exit.DialogResult = WF.DialogResult.Yes
+        f = font(9.5)
+        if f is not None:
+            btn_exit.Font = f
         form.Controls.Add(btn_exit)
+
         btn_tray = WF.Button()
         btn_tray.Text = b_tray
         btn_tray.AutoSize = False
-        btn_tray.Size = wf.Size(_px(240), _px(34))
-        btn_tray.Location = wf.Point(_px(300), _px(82))
+        btn_tray.Size = wf.Size(_px(215), _px(38))
+        btn_tray.Location = wf.Point(_px(245), _px(104))
+        btn_tray.FlatStyle = WF.FlatStyle.Flat
+        btn_tray.BackColor = accent
+        btn_tray.ForeColor = wf.Color.White
+        btn_tray.FlatAppearance.BorderSize = 0
+        btn_tray.FlatAppearance.MouseOverBackColor = col((29, 78, 216)) or accent
+        btn_tray.FlatAppearance.MouseDownBackColor = col((30, 64, 175)) or accent
         btn_tray.DialogResult = WF.DialogResult.No
+        f = font(9.5, True)
+        if f is not None:
+            btn_tray.Font = f
         form.Controls.Add(btn_tray)
         form.AcceptButton = btn_tray
         result = form.ShowDialog()
@@ -450,11 +553,17 @@ def _winforms_close_action(language: str = "zh-CN", log=None) -> tuple[str | Non
         if result == WF.DialogResult.No:
             return "tray", checked
         return None, checked
-    except Exception:      # noqa: BLE001
+    except Exception as exc:      # noqa: BLE001
+        if log is not None:
+            try:
+                log(f"关闭提示框失败：{exc}")
+            except Exception:      # noqa: BLE001
+                pass
         return None, False
 
 
 # WinForms dialog has a real checkbox on every supported Windows version.
 # Keep ask_close_action as the public entry point.
-def ask_close_action(parent_hwnd=None, language: str = "zh-CN", log=None) -> tuple[str | None, bool]:
-    return _winforms_close_action(language, log=log)
+def ask_close_action(parent_hwnd=None, language: str = "zh-CN", log=None, icon_path=None,
+                     theme: str | None = None) -> tuple[str | None, bool]:
+    return _winforms_close_action(language, log=log, icon_path=icon_path, theme=theme)
